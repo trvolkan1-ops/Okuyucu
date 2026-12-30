@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Hızlı Okuyucu v2 — Roman Modu</title>
+  <!-- PDF.js CDN (PDF içe aktarmak için; .txt ve yapıştırma %100 internetsiz çalışır) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #121214;
+      --surface: #1c1c1f;
+      --surface-2: #26262b;
+      --text: #e8e6e3;
+      --muted: #9a9894;
+      --dim: rgba(232, 230, 227, 0.24);
+      --accent: #ef5350;
+      --accent-soft: rgba(239, 83, 80, 0.16);
+      --border: rgba(255, 255, 255, 0.08);
+      --reader-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body[data-theme="oled"] {
+      --bg: #000000;
+      --surface: #0e0e10;
+      --surface-2: #1a1a1d;
+      --text: #e0deda;
+      --muted: #8a8884;
+      --dim: rgba(224, 222, 218, 0.22);
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    body[data-theme="sepia"] {
+      --bg: #f4ecd8;
+      --surface: #ebe1c9;
+      --surface-2: #dfd3b6;
+      --text: #3b2f21;
+      --muted: #75634d;
+      --dim: rgba(59, 47, 33, 0.24);
+      --accent: #c0392b;
+      --accent-soft: rgba(192, 57, 43, 0.14);
+      --border: rgba(59, 47, 33, 0.12);
+    }
+
+    body[data-theme="light"] {
+      --bg: #f7f7f8;
+      --surface: #ffffff;
+      --surface-2: #ededf0;
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --dim: rgba(28, 28, 30, 0.22);
+      --accent: #d93025;
+      --accent-soft: rgba(217, 48, 37, 0.12);
+      --border: rgba(0, 0, 0, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--reader-font);
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    /* Üst Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      gap: 6px;
+    }
+
+    .book-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .book-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-stats {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .icon-btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* İlerleme Çubuğu */
+    .progress-wrap {
+      height: 4px;
+      width: 100%;
+      background: var(--surface-2);
+      cursor: pointer;
+      position: relative;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+
+    /* Hızlı Mod Seçim Şeridi */
+    .mode-strip {
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .mode-strip::-webkit-scrollbar { display: none; }
+
+    .mode-chip {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .mode-chip.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Ana Okuma Sahnesi */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      padding: 14px 16px;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+
+    .tap-zones {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      z-index: 2;
+    }
+
+    .tap-zone {
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 14px;
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .tap-zone.left { width: 25%; }
+    .tap-zone.center { width: 50%; }
+    .tap-zone.right { width: 25%; }
+    .tap-zone.flash { opacity: 0.9; }
+
+    /* RSVP Odak Çerçevesi (ORP) */
+    .focus-frame {
+      width: 100%;
+      max-width: 680px;
+      padding: 36px 12px;
+      border-top: 2px solid var(--border);
+      border-bottom: 2px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 150px;
+    }
+
+    .focus-frame::before,
+    .focus-frame::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 10px;
+      background: var(--accent);
+      opacity: 0.65;
+    }
+    .focus-frame::before { top: -2px; }
+    .focus-frame::after { bottom: -2px; }
+
+    .word-display {
+      width: 100%;
+      text-align: center;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .orp-container {
+      display: inline-grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: baseline;
+      width: 100%;
+    }
+
+    .orp-left { text-align: right; color: var(--text); }
+    .orp-pivot { color: var(--accent); font-weight: 700; }
+    .orp-right { text-align: left; color: var(--text); }
+
+    .chunk-text {
+      white-space: normal;
+      text-align: center;
+      padding: 0 8px;
+      line-height: 1.3;
+    }
+
+    /* Paragraf / Spot Işığı / Biyonik Görünümü */
+    .para-view {
+      width: 100%;
+      max-width: 700px;
+      height: 100%;
+      max-height: 100%;
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      padding: 36px 4px 20px;
+      position: relative;
+      z-index: 3;
+      scrollbar-width: none;
+    }
+    .para-view::-webkit-scrollbar { display: none; }
+
+    .para-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .para-card {
+      line-height: 1.62;
+      letter-spacing: 0.005em;
+      color: var(--text);
+      text-align: left;
+      word-spacing: 0.04em;
+      animation: paraFadeIn 0.22s ease;
+    }
+
+    @keyframes paraFadeIn {
+      from { opacity: 0.15; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pw {
+      display: inline;
+      cursor: pointer;
+      border-radius: 5px;
+      padding: 1px 2px;
+      margin: 0 -1px;
+      transition: color 0.08s ease, background-color 0.08s ease, opacity 0.12s ease;
+    }
+
+    /* Mod: Paragraf Takip (Tamamı görünür, aktif kelime KIRMIZI) */
+    .para-view.mode-paragraph .pw.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 700;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .para-view.mode-paragraph .pw.read {
+      color: var(--text);
+      opacity: 0.62;
+    }
+
+    /* Mod: Spot Işığı (Kalanlar loş, aktif kelime parlak + kırmızı alt çizgi) */
+    .para-view.mode-spotlight .pw {
+      opacity: 0.24;
+    }
+    .para-view.mode-spotlight .pw.near {
+      opacity: 0.45;
+    }
+    .para-view.mode-spotlight .pw.active {
+      opacity: 1;
+      color: var(--accent);
+      font-weight: 700;
+      box-shadow: inset 0 -2.5px 0 var(--accent);
+    }
+
+    /* Mod: Biyonik Akış (Harf başları kalın + kırmızı hareketli odak) */
+    .para-view.mode-bionic .pw {
+      font-weight: 400;
+      opacity: 0.86;
+    }
+    .para-view.mode-bionic .pw b {
+      font-weight: 800;
+      color: var(--text);
+    }
+    .para-view.mode-bionic .pw.active,
+    .para-view.mode-bionic .pw.active b {
+      opacity: 1;
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Mod: Teleprompter (Yumuşak Dikey Akış) */
+    .para-view.mode-ticker {
+      justify-content: flex-start;
+      padding-top: 26vh;
+      padding-bottom: 30vh;
+    }
+    .para-view.mode-ticker .pw {
+      opacity: 0.38;
+      line-height: 1.85;
+    }
+    .para-view.mode-ticker .pw.active {
+      opacity: 1;
+      color: var(--accent);
+      font-weight: 700;
+      background: var(--accent-soft);
+    }
+    .para-view.mode-ticker .pw.near {
+      opacity: 0.72;
+    }
+
+    .empty-state {
+      text-align: center;
+      max-width: 340px;
+      z-index: 3;
+    }
+
+    .empty-state h2 { font-size: 20px; margin: 0 0 8px; }
+    .empty-state p { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0 0 18px; }
+
+    .status-pill {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      z-index: 4;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* Alt Kontrol Paneli */
+    .controls {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wpm-badge {
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 78px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 24px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .btn-row .icon-btn {
+      padding: 11px 6px;
+      font-size: 13px;
+    }
+
+    /* Modal / Çekmece Paneller */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 86dvh;
+      background: var(--surface);
+      color: var(--text);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-bottom: none;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h3 { margin: 0; font-size: 17px; }
+
+    .section {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .seg-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .seg-btn {
+      flex: 1;
+      min-width: 64px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .context-box {
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--text);
+      max-height: 50dvh;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    .ctx-word { cursor: pointer; padding: 1px 2px; border-radius: 4px; }
+    .ctx-word.current { background: var(--accent); color: #fff; font-weight: 700; }
+
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+      resize: vertical;
+      margin-top: 8px;
+    }
+
+    .bookmark-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .bookmark-item .bm-meta { flex: 1; min-width: 0; cursor: pointer; }
+    .bookmark-item .bm-snippet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .bookmark-item .bm-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .file-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .loader-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .loader-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
+    .help-note { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+    input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body data-theme="dark">
+  <div class="app">
+    <!-- Üst Bilgi Barı -->
+    <div class="topbar">
+      <div class="book-meta">
+        <div class="book-title" id="bookTitle">Hızlı Okuyucu v2</div>
+        <div class="book-stats" id="bookStats">Kitap yüklenmedi</div>
+      </div>
+      <button class="icon-btn" id="openLibraryBtn">Kitap</button>
+      <button class="icon-btn" id="openContextBtn">Bağlam</button>
+      <button class="icon-btn" id="openSettingsBtn">Ayar</button>
+    </div>
+
+    <!-- İlerleme Çubuğu -->
+    <div class="progress-wrap" id="progressWrap" title="Konuma atla">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <!-- Hızlı Mod Şeridi -->
+    <div class="mode-strip" id="modeStrip">
+      <button class="mode-chip active" data-mode="rsvp">ORP / Tek Kelime</button>
+      <button class="mode-chip" data-mode="paragraph">Paragraf Takip</button>
+      <button class="mode-chip" data-mode="spotlight">Spot Işığı</button>
+      <button class="mode-chip" data-mode="bionic">Biyonik Akış</button>
+      <button class="mode-chip" data-mode="ticker">Teleprompter</button>
+    </div>
+
+    <!-- Okuma Alanı -->
+    <div class="stage" id="stage">
+      <div class="status-pill" id="statusPill" style="display:none;">Hazır</div>
+
+      <div class="tap-zones" id="tapZones" style="display:none;">
+        <div class="tap-zone left" id="tapLeft">−15 kelime</div>
+        <div class="tap-zone center" id="tapCenter">Oynat / Duraklat</div>
+        <div class="tap-zone right" id="tapRight">+15 kelime</div>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <h2>PDF Roman Okuyucu v2</h2>
+        <p>Elindeki <b>.pdf</b> veya <b>.txt</b> romanı yükle. 5 farklı okuma moduyla kaldığın yerden akıcı şekilde devam et.</p>
+        <button class="icon-btn primary" id="emptyLoadBtn" style="padding: 12px 20px; font-size: 15px;">PDF / TXT Yükle</button>
+      </div>
+
+      <!-- Klasik RSVP / Chunk Çerçevesi -->
+      <div class="focus-frame" id="focusFrame" style="display:none;">
+        <div class="word-display" id="wordDisplay"></div>
+      </div>
+
+      <!-- Paragraf Tabanlı Modlar (Paragraf Takip / Spot / Biyonik / Teleprompter) -->
+      <div class="para-view" id="paraView">
+        <div class="para-meta">
+          <span id="paraLabel">Paragraf 1</span>
+          <span id="paraHint">Kelimeye dokun: oraya atla</span>
+        </div>
+        <div class="para-card" id="paraCard"></div>
+      </div>
+    </div>
+
+    <!-- Alt Kontroller -->
+    <div class="controls">
+      <div class="speed-row">
+        <div class="wpm-badge" id="wpmBadge">320 WPM</div>
+        <input type="range" id="wpmSlider" min="100" max="900" step="10" value="320" />
+        <button class="icon-btn" id="bookmarkBtn" title="Yer imi ekle">İm</button>
+      </div>
+      <div class="btn-row">
+        <button class="icon-btn" id="backParaBtn">−100</button>
+        <button class="icon-btn" id="backBtn">−15</button>
+        <button class="icon-btn primary" id="playBtn">Oynat</button>
+        <button class="icon-btn" id="fwdBtn">+15</button>
+        <button class="icon-btn" id="fwdParaBtn">+100</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KİTAP / YÜKLEME MODALI -->
+  <div class="modal-backdrop" id="libraryModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Kitap &amp; Yer İmleri</h3>
+        <button class="icon-btn" data-close="libraryModal">Kapat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">PDF veya TXT Dosyası Yükle</div>
+        <label class="file-label" for="fileInput">Dosya Seç (.pdf / .txt)</label>
+        <input type="file" id="fileInput" accept=".pdf,.txt,application/pdf,text/plain" />
+        <div class="loader-bar" id="loaderBar"><div class="loader-fill" id="loaderFill"></div></div>
+        <div class="help-note" id="importStatus">
+          Not: .txt ve yapıştırılan metin %100 internetsiz çalışır. .pdf ayrıştırma için ilk yüklemede PDF.js gerekir (sonrasında çıkarılan metin telefonda kalıcı saklanır).
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Veya Metin Yapıştır</div>
+        <textarea id="pasteInput" placeholder="Romanın bir bölümünü buraya yapıştırıp hemen okuyabilirsin..."></textarea>
+        <button class="icon-btn primary" id="loadPasteBtn" style="width:100%; margin-top:8px; padding:10px;">Yapıştırılan Metni Yükle</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Konuma Git (Yüzde)</div>
+        <div style="display:flex; gap:8px;">
+          <input type="number" id="jumpPercent" min="0" max="100" placeholder="%" style="width:90px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:8px 10px; font-size:14px;" />
+          <button class="icon-btn" id="jumpPercentBtn" style="flex:1;">Yüzdeye Git</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Kayıtlı Yer İmleri</div>
+        <div id="bookmarksList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAĞLAM (SAHNE) MODALI -->
+  <div class="modal-backdrop" id="contextModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Bağlam Görünümü</h3>
+        <button class="icon-btn" data-close="contextModal">Kapat</button>
+      </div>
+      <div class="help-note" style="margin-top:0; margin-bottom:8px;">
+        Herhangi bir kelimeye dokunarak okuma konumunu oraya taşıyabilirsin.
+      </div>
+      <div class="section context-box" id="contextBox"></div>
+    </div>
+  </div>
+
+  <!-- AYARLAR MODALI -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Okuma Ayarları</h3>
+        <button class="icon-btn" data-close="settingsModal">Kapat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Tema</div>
+        <div class="seg-group" id="themeGroup">
+          <button class="seg-btn active" data-theme="dark">Koyu</button>
+          <button class="seg-btn" data-theme="oled">OLED</button>
+          <button class="seg-btn" data-theme="sepia">Sepya</button>
+          <button class="seg-btn" data-theme="light">Açık</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Kelime Grubu (Chunk)</div>
+        <div class="seg-group" id="chunkGroup">
+          <button class="seg-btn active" data-chunk="1">1 Kelime</button>
+          <button class="seg-btn" data-chunk="2">2 Kelime</button>
+          <button class="seg-btn" data-chunk="3">3 Kelime</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Yazı Boyutu (ORP)</div>
+        <div class="speed-row">
+          <span id="fontSizeLabel" style="min-width:48px; font-size:13px; font-weight:600;">38px</span>
+          <input type="range" id="fontSizeSlider" min="22" max="58" step="2" value="38" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Yazı Boyutu (Paragraf Modları)</div>
+        <div class="speed-row">
+          <span id="paraFontLabel" style="min-width:48px; font-size:13px; font-weight:600;">21px</span>
+          <input type="range" id="paraFontSlider" min="15" max="32" step="1" value="21" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Roman Akışı</div>
+        <label class="toggle-row">
+          <span>Noktalama duraklaması (., !, ?, virgül)</span>
+          <input type="checkbox" id="smartPauseToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Uzun kelimede hafif yavaşlama</span>
+          <input type="checkbox" id="longWordToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Başlangıçta ısınma rampası</span>
+          <input type="checkbox" id="warmupToggle" checked />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // --- IndexedDB Yardımcısı (v1 verisiyle %100 uyumlu) ---
+      const DB_NAME = "HizliOkuyucuDB_v1";
+      const STORE = "state";
+      const DB_KEY = "activeBook";
+
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE)) {
+              db.createObjectStore(STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveStateToDB(data) {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).put(data, DB_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.warn("IndexedDB kayıt hatası:", err);
+        }
+      }
+
+      async function loadStateFromDB() {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, "readonly");
+            const req = tx.objectStore(STORE).get(DB_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (err) {
+          console.warn("IndexedDB okuma hatası:", err);
+          return null;
+        }
+      }
+
+      // --- Uygulama Durumu ---
+      const state = {
+        title: "Hızlı Okuyucu v2",
+        words: [],
+        paraStarts: [], // Her paragrafın başlangıç kelime indeksi
+        index: 0,
+        playing: false,
+        timer: null,
+        wpm: 320,
+        chunkSize: 1,
+        fontSize: 38,
+        paraFontSize: 21,
+        theme: "dark",
+        mode: "paragraph", // rsvp | paragraph | spotlight | bionic | ticker
+        smartPause: true,
+        longWordSlow: true,
+        warmup: true,
+        warmupCount: 0,
+        bookmarks: [],
+        saveTimeout: null,
+        renderedParaIdx: -1,
+        renderedMode: ""
+      };
+
+      const el = {
+        bookTitle: document.getElementById("bookTitle"),
+        bookStats: document.getElementById("bookStats"),
+        progressWrap: document.getElementById("progressWrap"),
+        progressBar: document.getElementById("progressBar"),
+        modeStrip: document.getElementById("modeStrip"),
+        emptyState: document.getElementById("emptyState"),
+        focusFrame: document.getElementById("focusFrame"),
+        tapZones: document.getElementById("tapZones"),
+        paraView: document.getElementById("paraView"),
+        paraLabel: document.getElementById("paraLabel"),
+        paraCard: document.getElementById("paraCard"),
+        wordDisplay: document.getElementById("wordDisplay"),
+        statusPill: document.getElementById("statusPill"),
+        wpmBadge: document.getElementById("wpmBadge"),
+        wpmSlider: document.getElementById("wpmSlider"),
+        playBtn: document.getElementById("playBtn"),
+        backBtn: document.getElementById("backBtn"),
+        fwdBtn: document.getElementById("fwdBtn"),
+        backParaBtn: document.getElementById("backParaBtn"),
+        fwdParaBtn: document.getElementById("fwdParaBtn"),
+        bookmarkBtn: document.getElementById("bookmarkBtn"),
+        fileInput: document.getElementById("fileInput"),
+        pasteInput: document.getElementById("pasteInput"),
+        loadPasteBtn: document.getElementById("loadPasteBtn"),
+        importStatus: document.getElementById("importStatus"),
+        loaderBar: document.getElementById("loaderBar"),
+        loaderFill: document.getElementById("loaderFill"),
+        bookmarksList: document.getElementById("bookmarksList"),
+        contextBox: document.getElementById("contextBox"),
+        fontSizeSlider: document.getElementById("fontSizeSlider"),
+        fontSizeLabel: document.getElementById("fontSizeLabel"),
+        paraFontSlider: document.getElementById("paraFontSlider"),
+        paraFontLabel: document.getElementById("paraFontLabel"),
+        smartPauseToggle: document.getElementById("smartPauseToggle"),
+        longWordToggle: document.getElementById("longWordToggle"),
+        warmupToggle: document.getElementById("warmupToggle"),
+        jumpPercent: document.getElementById("jumpPercent"),
+        jumpPercentBtn: document.getElementById("jumpPercentBtn")
+      };
+
+      // --- Metin İşleme & Paragraf Oluşturma ---
+      function tokenizeWithParagraphs(rawText) {
+        const cleaned = rawText
+          .replace(/\r\n/g, "\n")
+          .replace(/([a-zA-ZçğıöşüÇĞİÖŞÜ])-\s*\n\s*([a-zA-ZçğıöşüÇĞİÖŞÜ])/g, "$1$2");
+
+        const rawBlocks = cleaned.split(/\n\s*\n+/).map((b) => b.trim()).filter(Boolean);
+        const words = [];
+        const paraStarts = [];
+
+        const pushSmartChunks = (blockWords) => {
+          // Çok uzun tek parça blokları (ör. PDF'ten boş satırsız gelen) okunaklı 50-85 kelimelik paragraflara böl
+          let cur = 0;
+          while (cur < blockWords.length) {
+            paraStarts.push(words.length);
+            const remaining = blockWords.length - cur;
+            if (remaining <= 90) {
+              for (let i = cur; i < blockWords.length; i++) words.push(blockWords[i]);
+              break;
+            }
+            let cut = Math.min(cur + 65, blockWords.length - 1);
+            // Cümle sonuna kadar ilerle (en fazla +25 kelime)
+            let found = false;
+            for (let i = cur + 42; i <= Math.min(cur + 88, blockWords.length - 1); i++) {
+              if (/[.!?…]["”'’)]*$/.test(blockWords[i])) {
+                cut = i + 1;
+                found = true;
+                break;
+              }
+            }
+            if (!found) cut = Math.min(cur + 65, blockWords.length);
+            for (let i = cur; i < cut; i++) words.push(blockWords[i]);
+            cur = cut;
+          }
+        };
+
+        for (const blk of rawBlocks) {
+          const bw = blk.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+          if (!bw.length) continue;
+          if (bw.length > 105) {
+            pushSmartChunks(bw);
+          } else {
+            paraStarts.push(words.length);
+            for (const w of bw) words.push(w);
+          }
+        }
+
+        return { words, paraStarts: paraStarts.length ? paraStarts : [0] };
+      }
+
+      // v1'den gelen kayıtlı kitapta paraStarts yoksa otomatik oluştur
+      function buildParaStartsFromWords(words) {
+        const starts = [];
+        let cur = 0;
+        while (cur < words.length) {
+          starts.push(cur);
+          if (words.length - cur <= 85) break;
+          let cut = cur + 60;
+          for (let i = cur + 42; i <= Math.min(cur + 85, words.length - 1); i++) {
+            if (/[.!?…]["”'’)]*$/.test(words[i])) {
+              cut = i + 1;
+              break;
+            }
+          }
+          cur = cut;
+        }
+        return starts.length ? starts : [0];
+      }
+
+      function findParagraphForIndex(wordIdx) {
+        const ps = state.paraStarts;
+        if (!ps.length) return { pIdx: 0, start: 0, end: state.words.length };
+        let lo = 0, hi = ps.length - 1, ans = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (ps[mid] <= wordIdx) {
+            ans = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        const start = ps[ans];
+        const end = ans + 1 < ps.length ? ps[ans + 1] : state.words.length;
+        return { pIdx: ans, start, end };
+      }
+
+      // ORP (Optimal Recognition Point) Hesabı
+      function getOrpIndex(word) {
+        const clean = word.replace(/^[^\p{L}\p{N}]+/u, "");
+        const leadOffset = word.indexOf(clean);
+        const len = clean.length;
+        let idx = 0;
+        if (len <= 1) idx = 0;
+        else if (len <= 5) idx = 1;
+        else if (len <= 9) idx = 2;
+        else if (len <= 13) idx = 3;
+        else idx = 4;
+        return Math.max(0, leadOffset) + idx;
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      function toBionicWord(word) {
+        const m = word.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}]+)(.*)$/u);
+        if (!m) return escapeHtml(word);
+        const [, lead, core, tail] = m;
+        const boldLen = core.length <= 1 ? 1 : core.length <= 3 ? 1 : Math.ceil(core.length * 0.45);
+        return `${escapeHtml(lead)}<b>${escapeHtml(core.slice(0, boldLen))}</b>${escapeHtml(core.slice(boldLen))}${escapeHtml(tail)}`;
+      }
+
+      // --- Çizim Motoru ---
+      function renderParagraphView(pInfo) {
+        const isTicker = state.mode === "ticker";
+        const renderKey = isTicker ? Math.floor(pInfo.pIdx / 1) : pInfo.pIdx;
+
+        // Mod sınıfını güncelle
+        el.paraView.className = `para-view mode-${state.mode}`;
+        el.paraCard.style.fontSize = `${state.paraFontSize}px`;
+        el.paraLabel.textContent = `Paragraf ${pInfo.pIdx + 1} / ${state.paraStarts.length}`;
+
+        // Yalnızca paragraf veya mod değiştiğinde DOM'u yeniden kur (maksimum akıcılık)
+        if (state.renderedParaIdx !== renderKey || state.renderedMode !== state.mode) {
+          state.renderedParaIdx = renderKey;
+          state.renderedMode = state.mode;
+
+          let html = "";
+          if (isTicker) {
+            // Teleprompter modunda bir önceki + mevcut + sonraki paragrafı akışkan göster
+            const prevStart = pInfo.pIdx > 0 ? state.paraStarts[pInfo.pIdx - 1] : pInfo.start;
+            const nextEnd = pInfo.pIdx + 2 < state.paraStarts.length
+              ? state.paraStarts[pInfo.pIdx + 2]
+              : state.words.length;
+            for (let i = prevStart; i < nextEnd; i++) {
+              const content = escapeHtml(state.words[i]);
+              const br = state.paraStarts.includes(i) && i !== prevStart ? "<br><br>" : "";
+              html += `${br}<span class="pw" data-idx="${i}">${content}</span> `;
+            }
+          } else {
+            for (let i = pInfo.start; i < pInfo.end; i++) {
+              const content = state.mode === "bionic"
+                ? toBionicWord(state.words[i])
+                : escapeHtml(state.words[i]);
+              html += `<span class="pw" data-idx="${i}">${content}</span> `;
+            }
+          }
+          el.paraCard.innerHTML = html;
+          // Paragraf geçiş animasyonu için küçük sıfırlama
+          el.paraCard.style.animation = "none";
+          void el.paraCard.offsetWidth;
+          el.paraCard.style.animation = "";
+        }
+
+        // Aktif kelime(ler)i kırmızı yap
+        const activeStart = state.index;
+        const activeEnd = state.index + state.chunkSize - 1;
+        const spans = el.paraCard.querySelectorAll(".pw");
+        let activeEl = null;
+
+        for (let s = 0; s < spans.length; s++) {
+          const sp = spans[s];
+          const idx = Number(sp.dataset.idx);
+          sp.classList.remove("active", "read", "near");
+          if (idx >= activeStart && idx <= activeEnd) {
+            sp.classList.add("active");
+            if (!activeEl) activeEl = sp;
+          } else if (idx < activeStart) {
+            sp.classList.add("read");
+            if (activeStart - idx <= 2) sp.classList.add("near");
+          } else if (idx - activeEnd <= 2) {
+            sp.classList.add("near");
+          }
+        }
+
+        if (activeEl && (state.mode === "ticker" || el.paraView.scrollHeight > el.paraView.clientHeight)) {
+          activeEl.scrollIntoView({ block: "center", behavior: state.playing ? "smooth" : "auto" });
+        }
+      }
+
+      function renderCurrent() {
+        const total = state.words.length;
+        if (!total) {
+          el.emptyState.style.display = "block";
+          el.focusFrame.style.display = "none";
+          el.paraView.style.display = "none";
+          el.tapZones.style.display = "none";
+          el.statusPill.style.display = "none";
+          el.bookStats.textContent = "Kitap yüklenmedi";
+          el.progressBar.style.width = "0%";
+          return;
+        }
+
+        el.emptyState.style.display = "none";
+        el.statusPill.style.display = "block";
+        state.index = Math.max(0, Math.min(state.index, total - 1));
+
+        if (state.mode === "rsvp") {
+          el.paraView.style.display = "none";
+          el.focusFrame.style.display = "flex";
+          el.tapZones.style.display = "flex";
+          el.wordDisplay.style.fontSize = `${state.fontSize}px`;
+
+          if (state.chunkSize === 1) {
+            const word = state.words[state.index] || "";
+            const orpIdx = getOrpIndex(word);
+            const left = escapeHtml(word.slice(0, orpIdx));
+            const pivot = escapeHtml(word.charAt(orpIdx));
+            const right = escapeHtml(word.slice(orpIdx + 1));
+            el.wordDisplay.innerHTML =
+              `<span class="orp-container"><span class="orp-left">${left}</span><span class="orp-pivot">${pivot}</span><span class="orp-right">${right}</span></span>`;
+          } else {
+            const slice = state.words.slice(state.index, state.index + state.chunkSize).join(" ");
+            el.wordDisplay.innerHTML = `<span class="chunk-text">${escapeHtml(slice)}</span>`;
+          }
+        } else {
+          el.focusFrame.style.display = "none";
+          el.tapZones.style.display = "none";
+          el.paraView.style.display = "flex";
+          const pInfo = findParagraphForIndex(state.index);
+          renderParagraphView(pInfo);
+        }
+
+        const pct = ((state.index + 1) / total) * 100;
+        el.progressBar.style.width = `${pct.toFixed(2)}%`;
+
+        const wordsLeft = total - (state.index + 1);
+        const minsLeft = Math.ceil(wordsLeft / Math.max(100, state.wpm));
+        el.bookTitle.textContent = state.title;
+        el.bookStats.textContent = `${state.index + 1} / ${total} kelime • %${pct.toFixed(1)} • ~${minsLeft} dk kaldı`;
+        el.statusPill.textContent = state.playing
+          ? `Okunuyor • ${state.wpm} WPM`
+          : `Duraklatıldı • %${pct.toFixed(1)}`;
+      }
+
+      // --- Hız / Duraklama Motoru ---
+      function computeDelay(wordsShown, isParaEnd) {
+        let effectiveWpm = state.wpm;
+
+        if (state.warmup && state.warmupCount < 12) {
+          const factor = 0.65 + (0.35 * (state.warmupCount / 12));
+          effectiveWpm = effectiveWpm * factor;
+        }
+
+        let base = (60000 / effectiveWpm) * state.chunkSize;
+        const lastWord = wordsShown[wordsShown.length - 1] || "";
+
+        if (state.smartPause) {
+          if (/[.!?…]["”'’)]*$/.test(lastWord)) {
+            base *= 2.15;
+          } else if (/[,;:—–]["”'’)]*$/.test(lastWord)) {
+            base *= 1.45;
+          }
+        }
+
+        if (state.longWordSlow) {
+          const avgLen = wordsShown.join("").length / Math.max(1, wordsShown.length);
+          if (avgLen >= 9) base *= 1.2;
+          else if (avgLen >= 7) base *= 1.08;
+        }
+
+        // Paragraf modlarında paragraf biterken gözün rahat geçişi için ufak nefes payı
+        if (isParaEnd && state.mode !== "rsvp") {
+          base += 280;
+        }
+
+        return Math.max(55, Math.round(base));
+      }
+
+      function tick() {
+        if (!state.playing || !state.words.length) return;
+
+        const slice = state.words.slice(state.index, state.index + state.chunkSize);
+        const curPara = findParagraphForIndex(state.index);
+        const nextIdx = state.index + state.chunkSize;
+        const isParaEnd = nextIdx >= curPara.end;
+
+        renderCurrent();
+
+        if (nextIdx >= state.words.length) {
+          pause();
+          el.statusPill.textContent = "Kitap bitti!";
+          return;
+        }
+
+        const delay = computeDelay(slice, isParaEnd);
+        state.timer = setTimeout(() => {
+          state.index = nextIdx;
+          state.warmupCount++;
+          scheduleSave();
+          tick();
+        }, delay);
+      }
+
+      function play() {
+        if (!state.words.length) return;
+        if (state.index >= state.words.length - 1) state.index = 0;
+        state.playing = true;
+        state.warmupCount = 0;
+        el.playBtn.textContent = "Duraklat";
+        clearTimeout(state.timer);
+        tick();
+      }
+
+      function pause() {
+        state.playing = false;
+        clearTimeout(state.timer);
+        el.playBtn.textContent = "Oynat";
+        renderCurrent();
+        persistNow();
+      }
+
+      function togglePlay() {
+        if (state.playing) pause();
+        else play();
+      }
+
+      function step(delta) {
+        if (!state.words.length) return;
+        state.index = Math.max(0, Math.min(state.words.length - 1, state.index + delta));
+        renderCurrent();
+        scheduleSave();
+      }
+
+      // --- Kalıcı Kayıt ---
+      function buildSnapshot() {
+        return {
+          title: state.title,
+          words: state.words,
+          paraStarts: state.paraStarts,
+          index: state.index,
+          wpm: state.wpm,
+          chunkSize: state.chunkSize,
+          fontSize: state.fontSize,
+          paraFontSize: state.paraFontSize,
+          theme: state.theme,
+          mode: state.mode,
+          smartPause: state.smartPause,
+          longWordSlow: state.longWordSlow,
+          warmup: state.warmup,
+          bookmarks: state.bookmarks
+        };
+      }
+
+      function persistNow() {
+        clearTimeout(state.saveTimeout);
+        saveStateToDB(buildSnapshot());
+      }
+
+      function scheduleSave() {
+        clearTimeout(state.saveTimeout);
+        state.saveTimeout = setTimeout(() => {
+          saveStateToDB(buildSnapshot());
+        }, 700);
+      }
+
+      // --- PDF ve TXT Yükleme (Paragraf koruyarak) ---
+      async function handlePdfFile(file) {
+        if (!window.pdfjsLib) {
+          el.importStatus.textContent = "PDF.js yüklenemedi (çevrimdışı olabilirsin). Kitabı .txt olarak yükleyebilir veya bir kez internete bağlanıp tekrar deneyebilirsin.";
+          return;
+        }
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+        el.loaderBar.style.display = "block";
+        el.loaderFill.style.width = "0%";
+        el.importStatus.textContent = "PDF okunuyor...";
+
+        try {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          const totalPages = pdf.numPages;
+          const pageTexts = [];
+
+          for (let p = 1; p <= totalPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+
+            let lastY = null;
+            let pageBuf = "";
+            for (const item of content.items) {
+              const str = item.str || "";
+              const y = item.transform ? item.transform[5] : null;
+              if (lastY !== null && y !== null) {
+                const dy = Math.abs(lastY - y);
+                if (dy > 16) pageBuf += "\n\n";
+                else if (dy > 6) pageBuf += "\n";
+                else if (str && !pageBuf.endsWith(" ") && !pageBuf.endsWith("\n")) pageBuf += " ";
+              }
+              pageBuf += str;
+              if (y !== null && str.trim()) lastY = y;
+            }
+            pageTexts.push(pageBuf);
+
+            const pct = Math.round((p / totalPages) * 100);
+            el.loaderFill.style.width = `${pct}%`;
+            el.importStatus.textContent = `Sayfa çıkarılıyor: ${p} / ${totalPages} (%${pct})`;
+          }
+
+          const parsed = tokenizeWithParagraphs(pageTexts.join("\n\n"));
+          if (!parsed.words.length) {
+            el.importStatus.textContent = "PDF içinde seçilebilir metin bulunamadı (taranmış görüntü PDF olabilir).";
+            return;
+          }
+
+          pause();
+          state.title = file.name.replace(/\.pdf$/i, "");
+          state.words = parsed.words;
+          state.paraStarts = parsed.paraStarts;
+          state.index = 0;
+          state.bookmarks = [];
+          state.renderedParaIdx = -1;
+          await saveStateToDB(buildSnapshot());
+          renderCurrent();
+          renderBookmarks();
+          closeModal("libraryModal");
+          el.importStatus.textContent = `Yüklendi: ${parsed.words.length} kelime, ${parsed.paraStarts.length} paragraf (${totalPages} sayfa).`;
+        } catch (err) {
+          console.error(err);
+          el.importStatus.textContent = "PDF okuma hatası: " + (err.message || err);
+        } finally {
+          setTimeout(() => { el.loaderBar.style.display = "none"; }, 600);
+        }
+      }
+
+      async function handleTxtFile(file) {
+        try {
+          const text = await file.text();
+          const parsed = tokenizeWithParagraphs(text);
+          if (!parsed.words.length) {
+            el.importStatus.textContent = "Dosya boş görünüyor.";
+            return;
+          }
+          pause();
+          state.title = file.name.replace(/\.txt$/i, "");
+          state.words = parsed.words;
+          state.paraStarts = parsed.paraStarts;
+          state.index = 0;
+          state.bookmarks = [];
+          state.renderedParaIdx = -1;
+          await saveStateToDB(buildSnapshot());
+          renderCurrent();
+          renderBookmarks();
+          closeModal("libraryModal");
+        } catch (err) {
+          el.importStatus.textContent = "TXT okuma hatası: " + (err.message || err);
+        }
+      }
+
+      // --- Yer İmleri ---
+      function addBookmark() {
+        if (!state.words.length) return;
+        const snippet = state.words.slice(state.index, state.index + 8).join(" ");
+        const pct = (((state.index + 1) / state.words.length) * 100).toFixed(1);
+        state.bookmarks.unshift({
+          index: state.index,
+          snippet,
+          pct,
+          ts: new Date().toLocaleString("tr-TR")
+        });
+        persistNow();
+        renderBookmarks();
+        flashPill(`Yer imi eklendi (%${pct})`);
+      }
+
+      function renderBookmarks() {
+        if (!state.bookmarks.length) {
+          el.bookmarksList.innerHTML = `<div class="help-note" style="margin:0;">Henüz yer imi yok. Okurken "İm" tuşuna dokunabilirsin.</div>`;
+          return;
+        }
+        el.bookmarksList.innerHTML = state.bookmarks.map((bm, i) => `
+          <div class="bookmark-item">
+            <div class="bm-meta" data-bm-idx="${bm.index}">
+              <div class="bm-snippet">${escapeHtml(bm.snippet)}...</div>
+              <div class="bm-sub">%${bm.pct} • Kelime ${bm.index + 1} • ${bm.ts}</div>
+            </div>
+            <button class="icon-btn" data-del-bm="${i}">Sil</button>
+          </div>
+        `).join("");
+      }
+
+      // --- Bağlam Görünümü ---
+      function renderContext() {
+        if (!state.words.length) {
+          el.contextBox.innerHTML = `<div class="help-note">Önce bir kitap yüklemelisin.</div>`;
+          return;
+        }
+        const start = Math.max(0, state.index - 65);
+        const end = Math.min(state.words.length, state.index + 85);
+        let html = "";
+        for (let i = start; i < end; i++) {
+          const cls = i === state.index ? "ctx-word current" : "ctx-word";
+          html += `<span class="${cls}" data-word-idx="${i}">${escapeHtml(state.words[i])}</span> `;
+        }
+        el.contextBox.innerHTML = html;
+        const cur = el.contextBox.querySelector(".current");
+        if (cur) cur.scrollIntoView({ block: "center" });
+      }
+
+      function flashPill(msg) {
+        el.statusPill.style.display = "block";
+        el.statusPill.textContent = msg;
+        setTimeout(() => {
+          if (state.words.length) renderCurrent();
+        }, 1200);
+      }
+
+      function flashZone(zoneEl) {
+        zoneEl.classList.add("flash");
+        setTimeout(() => zoneEl.classList.remove("flash"), 250);
+      }
+
+      function openModal(id) {
+        if (state.playing) pause();
+        if (id === "contextModal") renderContext();
+        if (id === "libraryModal") renderBookmarks();
+        document.getElementById(id).classList.add("open");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove("open");
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        state.renderedParaIdx = -1;
+        document.querySelectorAll("#modeStrip .mode-chip").forEach((b) =>
+          b.classList.toggle("active", b.dataset.mode === mode)
+        );
+        renderCurrent();
+        scheduleSave();
+      }
+
+      // --- Olay Dinleyicileri ---
+      document.getElementById("openLibraryBtn").addEventListener("click", () => openModal("libraryModal"));
+      document.getElementById("emptyLoadBtn").addEventListener("click", () => openModal("libraryModal"));
+      document.getElementById("openContextBtn").addEventListener("click", () => openModal("contextModal"));
+      document.getElementById("openSettingsBtn").addEventListener("click", () => openModal("settingsModal"));
+
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+        bd.addEventListener("click", (e) => {
+          if (e.target === bd) bd.classList.remove("open");
+        });
+      });
+
+      el.modeStrip.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-mode]");
+        if (!chip) return;
+        setMode(chip.dataset.mode);
+      });
+
+      // Paragraf içindeki kelimeye dokununca oraya atla; boşluğa dokununca oynat/duraklat
+      el.paraView.addEventListener("click", (e) => {
+        const wordEl = e.target.closest(".pw");
+        if (wordEl) {
+          state.index = Number(wordEl.dataset.idx);
+          renderCurrent();
+          scheduleSave();
+        } else {
+          togglePlay();
+        }
+      });
+
+      el.playBtn.addEventListener("click", togglePlay);
+      el.backBtn.addEventListener("click", () => step(-15));
+      el.fwdBtn.addEventListener("click", () => step(15));
+      el.backParaBtn.addEventListener("click", () => step(-100));
+      el.fwdParaBtn.addEventListener("click", () => step(100));
+      el.bookmarkBtn.addEventListener("click", addBookmark);
+
+      // Dokunmatik bölgeler (ORP modunda)
+      const tapLeft = document.getElementById("tapLeft");
+      const tapCenter = document.getElementById("tapCenter");
+      const tapRight = document.getElementById("tapRight");
+
+      tapLeft.addEventListener("click", () => { step(-15); flashZone(tapLeft); });
+      tapCenter.addEventListener("click", () => { togglePlay(); flashZone(tapCenter); });
+      tapRight.addEventListener("click", () => { step(15); flashZone(tapRight); });
+
+      el.wpmSlider.addEventListener("input", () => {
+        state.wpm = Number(el.wpmSlider.value);
+        el.wpmBadge.textContent = `${state.wpm} WPM`;
+        renderCurrent();
+        scheduleSave();
+      });
+
+      el.progressWrap.addEventListener("click", (e) => {
+        if (!state.words.length) return;
+        const rect = el.progressWrap.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        state.index = Math.floor(ratio * (state.words.length - 1));
+        renderCurrent();
+        persistNow();
+      });
+
+      el.fileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf") {
+          handlePdfFile(file);
+        } else {
+          handleTxtFile(file);
+        }
+        e.target.value = "";
+      });
+
+      el.loadPasteBtn.addEventListener("click", async () => {
+        const raw = el.pasteInput.value.trim();
+        const parsed = tokenizeWithParagraphs(raw);
+        if (!parsed.words.length) {
+          el.importStatus.textContent = "Önce metin kutusuna içerik yapıştır.";
+          return;
+        }
+        pause();
+        state.title = "Yapıştırılan Metin";
+        state.words = parsed.words;
+        state.paraStarts = parsed.paraStarts;
+        state.index = 0;
+        state.bookmarks = [];
+        state.renderedParaIdx = -1;
+        await saveStateToDB(buildSnapshot());
+        renderCurrent();
+        renderBookmarks();
+        el.pasteInput.value = "";
+        closeModal("libraryModal");
+      });
+
+      el.jumpPercentBtn.addEventListener("click", () => {
+        if (!state.words.length) return;
+        const pct = Math.max(0, Math.min(100, Number(el.jumpPercent.value || 0)));
+        state.index = Math.floor((pct / 100) * (state.words.length - 1));
+        renderCurrent();
+        persistNow();
+        closeModal("libraryModal");
+      });
+
+      el.bookmarksList.addEventListener("click", (e) => {
+        const jumpEl = e.target.closest("[data-bm-idx]");
+        const delEl = e.target.closest("[data-del-bm]");
+        if (jumpEl) {
+          state.index = Number(jumpEl.dataset.bmIdx);
+          renderCurrent();
+          persistNow();
+          closeModal("libraryModal");
+        } else if (delEl) {
+          state.bookmarks.splice(Number(delEl.dataset.delBm), 1);
+          persistNow();
+          renderBookmarks();
+        }
+      });
+
+      el.contextBox.addEventListener("click", (e) => {
+        const w = e.target.closest("[data-word-idx]");
+        if (!w) return;
+        state.index = Number(w.dataset.wordIdx);
+        renderCurrent();
+        persistNow();
+        closeModal("contextModal");
+      });
+
+      // Ayarlar
+      document.getElementById("themeGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-theme]");
+        if (!btn) return;
+        state.theme = btn.dataset.theme;
+        document.body.dataset.theme = state.theme;
+        document.querySelectorAll("#themeGroup .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        scheduleSave();
+      });
+
+      document.getElementById("chunkGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-chunk]");
+        if (!btn) return;
+        state.chunkSize = Number(btn.dataset.chunk);
+        document.querySelectorAll("#chunkGroup .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderCurrent();
+        scheduleSave();
+      });
+
+      el.fontSizeSlider.addEventListener("input", () => {
+        state.fontSize = Number(el.fontSizeSlider.value);
+        el.fontSizeLabel.textContent = `${state.fontSize}px`;
+        renderCurrent();
+        scheduleSave();
+      });
+
+      el.paraFontSlider.addEventListener("input", () => {
+        state.paraFontSize = Number(el.paraFontSlider.value);
+        el.paraFontLabel.textContent = `${state.paraFontSize}px`;
+        renderCurrent();
+        scheduleSave();
+      });
+
+      el.smartPauseToggle.addEventListener("change", () => {
+        state.smartPause = el.smartPauseToggle.checked;
+        scheduleSave();
+      });
+      el.longWordToggle.addEventListener("change", () => {
+        state.longWordSlow = el.longWordToggle.checked;
+        scheduleSave();
+      });
+      el.warmupToggle.addEventListener("change", () => {
+        state.warmup = el.warmupToggle.checked;
+        scheduleSave();
+      });
+
+      // Klavye kısayolları
+      document.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+        if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+        else if (e.code === "ArrowLeft") step(-15);
+        else if (e.code === "ArrowRight") step(15);
+      });
+
+      // Uygulama Başlatma
+      async function init() {
+        const saved = await loadStateFromDB();
+        if (saved) {
+          const words = Array.isArray(saved.words) ? saved.words : [];
+          const paraStarts = Array.isArray(saved.paraStarts) && saved.paraStarts.length
+            ? saved.paraStarts
+            : buildParaStartsFromWords(words);
+
+          Object.assign(state, {
+            title: saved.title || state.title,
+            words,
+            paraStarts,
+            index: saved.index || 0,
+            wpm: saved.wpm || 320,
+            chunkSize: saved.chunkSize || 1,
+            fontSize: saved.fontSize || 38,
+            paraFontSize: saved.paraFontSize || 21,
+            theme: saved.theme || "dark",
+            mode: saved.mode || "paragraph",
+            smartPause: saved.smartPause !== false,
+            longWordSlow: saved.longWordSlow !== false,
+            warmup: saved.warmup !== false,
+            bookmarks: Array.isArray(saved.bookmarks) ? saved.bookmarks : []
+          });
+        }
+
+        document.body.dataset.theme = state.theme;
+        el.wpmSlider.value = state.wpm;
+        el.wpmBadge.textContent = `${state.wpm} WPM`;
+        el.fontSizeSlider.value = state.fontSize;
+        el.fontSizeLabel.textContent = `${state.fontSize}px`;
+        el.paraFontSlider.value = state.paraFontSize;
+        el.paraFontLabel.textContent = `${state.paraFontSize}px`;
+        el.smartPauseToggle.checked = state.smartPause;
+        el.longWordToggle.checked = state.longWordSlow;
+        el.warmupToggle.checked = state.warmup;
+
+        document.querySelectorAll("#themeGroup .seg-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.theme === state.theme)
+        );
+        document.querySelectorAll("#chunkGroup .seg-btn").forEach((b) =>
+          b.classList.toggle("active", Number(b.dataset.chunk) === state.chunkSize)
+        );
+        document.querySelectorAll("#modeStrip .mode-chip").forEach((b) =>
+          b.classList.toggle("active", b.dataset.mode === state.mode)
+        );
+
+        renderBookmarks();
+        renderCurrent();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
