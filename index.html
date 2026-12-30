@@ -1,0 +1,3291 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1c1c1f" id="themeColorMeta" />
+  <title>Hızlı Okuyucu v5.2 — Akıcı Geçiş &amp; Premium Ses</title>
+  <!-- PDF.js (PDF) & JSZip (EPUB / DOCX) — .txt, .fb2, .html, .md, .rtf ve yapıştırma %100 internetsiz çalışır -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #121214;
+      --surface: #1c1c1f;
+      --surface-2: #26262b;
+      --text: #e8e6e3;
+      --muted: #9a9894;
+      --dim: rgba(232, 230, 227, 0.24);
+      --accent: #ef5350;
+      --accent-soft: rgba(239, 83, 80, 0.16);
+      --guide-bg: rgba(239, 83, 80, 0.055);
+      --guide-line: rgba(239, 83, 80, 0.22);
+      --border: rgba(255, 255, 255, 0.08);
+      --reader-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body[data-theme="oled"] {
+      --bg: #000000;
+      --surface: #0e0e10;
+      --surface-2: #1a1a1d;
+      --text: #e0deda;
+      --muted: #8a8884;
+      --dim: rgba(224, 222, 218, 0.22);
+      --guide-bg: rgba(239, 83, 80, 0.065);
+      --guide-line: rgba(239, 83, 80, 0.26);
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    body[data-theme="sepia"] {
+      --bg: #f4ecd8;
+      --surface: #ebe1c9;
+      --surface-2: #dfd3b6;
+      --text: #3b2f21;
+      --muted: #75634d;
+      --dim: rgba(59, 47, 33, 0.24);
+      --accent: #c0392b;
+      --accent-soft: rgba(192, 57, 43, 0.14);
+      --guide-bg: rgba(192, 57, 43, 0.055);
+      --guide-line: rgba(192, 57, 43, 0.22);
+      --border: rgba(59, 47, 33, 0.12);
+    }
+
+    body[data-theme="light"] {
+      --bg: #f7f7f8;
+      --surface: #ffffff;
+      --surface-2: #ededf0;
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --dim: rgba(28, 28, 30, 0.22);
+      --accent: #d93025;
+      --accent-soft: rgba(217, 48, 37, 0.12);
+      --guide-bg: rgba(217, 48, 37, 0.05);
+      --guide-line: rgba(217, 48, 37, 0.2);
+      --border: rgba(0, 0, 0, 0.08);
+    }
+
+    body[data-font="serif"] {
+      --reader-font: "New York", Georgia, "Times New Roman", serif;
+    }
+    body[data-font="mono"] {
+      --reader-font: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .topbar,
+    .progress-wrap,
+    .mode-strip,
+    .controls {
+      flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* Üst Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      gap: 6px;
+    }
+
+    .book-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .book-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-stats {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      touch-action: manipulation;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .icon-btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .icon-btn.active-tts {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .icon-btn.danger {
+      color: var(--accent);
+      border-color: var(--accent-soft);
+      background: var(--accent-soft);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* İlerleme Çubuğu */
+    .progress-wrap {
+      padding: 8px 0;
+      width: 100%;
+      background: var(--bg);
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .progress-track {
+      height: 5px;
+      width: 100%;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+
+    /* Mod Şeridi */
+    .mode-strip {
+      display: flex;
+      gap: 6px;
+      padding: 6px calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .mode-strip::-webkit-scrollbar { display: none; }
+
+    .mode-chip {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      touch-action: manipulation;
+      flex-shrink: 0;
+    }
+
+    .mode-chip.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Okuma Sahnesi */
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+      z-index: 1;
+      font-family: var(--reader-font);
+    }
+
+    /* Sabit Orta Satır Kılavuzu (Tüm paragraf modlarında kırmızı kelime hep bu hizada kalır) */
+    .fixed-line-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 46%;
+      transform: translateY(-50%);
+      height: 2.1em;
+      background: var(--guide-bg);
+      border-top: 1px solid var(--guide-line);
+      border-bottom: 1px solid var(--guide-line);
+      pointer-events: none;
+      z-index: 2;
+      display: none;
+    }
+
+    .para-meta-fixed {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      position: absolute;
+      top: 34px;
+      left: calc(16px + env(safe-area-inset-left));
+      right: calc(16px + env(safe-area-inset-right));
+      font-size: 11px;
+      color: var(--muted);
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* Üst / Alt yumuşak kararma (göz yormasın) */
+    .stage-fade-top,
+    .stage-fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 52px;
+      pointer-events: none;
+      z-index: 4;
+      display: none;
+    }
+    .stage-fade-top {
+      top: 0;
+      background: linear-gradient(to bottom, var(--bg) 25%, transparent);
+    }
+    .stage-fade-bottom {
+      bottom: 0;
+      background: linear-gradient(to top, var(--bg) 25%, transparent);
+    }
+
+    .tap-zones {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      z-index: 2;
+    }
+
+    .tap-zone {
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 14px;
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0;
+      transition: opacity 0.2s;
+      touch-action: manipulation;
+    }
+
+    .tap-zone.left { width: 25%; }
+    .tap-zone.center { width: 50%; }
+    .tap-zone.right { width: 25%; }
+    .tap-zone.flash { opacity: 0.9; }
+
+    /* RSVP Odak Çerçevesi (ORP) — sabit merkezde */
+    .focus-frame {
+      position: absolute;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: calc(100% - 32px);
+      max-width: 680px;
+      padding: 36px 12px;
+      border-top: 2px solid var(--border);
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 150px;
+      z-index: 3;
+    }
+
+    .focus-frame::before,
+    .focus-frame::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 10px;
+      background: var(--accent);
+      opacity: 0.65;
+    }
+    .focus-frame::before { top: -2px; }
+    .focus-frame::after { bottom: -2px; }
+
+    .word-display {
+      width: 100%;
+      text-align: center;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .orp-container {
+      display: inline-grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: baseline;
+      width: 100%;
+    }
+
+    .orp-left { text-align: right; color: var(--text); }
+    .orp-pivot { color: var(--accent); font-weight: 700; }
+    .orp-right { text-align: left; color: var(--text); }
+
+    .chunk-text {
+      white-space: normal;
+      text-align: center;
+      padding: 0 8px;
+      line-height: 1.3;
+    }
+
+    /* Paragraf / Spot Işığı / Biyonik / Teleprompter Görünümü (Çoklu paragraf + sabit satır kaydırma) */
+    .para-view {
+      width: 100%;
+      max-width: 700px;
+      height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      display: none;
+      flex-direction: column;
+      position: relative;
+      z-index: 3;
+      scrollbar-width: none;
+      will-change: scroll-position;
+    }
+    .para-view::-webkit-scrollbar { display: none; }
+
+    .para-card {
+      line-height: 1.72;
+      letter-spacing: 0.005em;
+      color: var(--text);
+      text-align: left;
+      word-spacing: 0.04em;
+      /* İlk ve son satırın da her zaman sabit kırmızı satır hizasına gelebilmesi için geniş dikey boşluk */
+      padding: 60vh 2px 60vh 2px;
+      margin: 0;
+    }
+
+    .p-block {
+      margin: 0 0 0.85em 0;
+    }
+    .p-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .pw {
+      display: inline;
+      cursor: pointer;
+      border-radius: 5px;
+      padding: 1px 2px;
+      margin: 0 -1px;
+      transition: color 0.06s ease, background-color 0.06s ease, opacity 0.08s ease;
+      touch-action: manipulation;
+    }
+
+    /* Tüm modlarda kırmızı alan net ve aynı kontrastla görünür */
+    .para-view.mode-paragraph .pw { opacity: 0.88; }
+    .para-view.mode-paragraph .pw.read { opacity: 0.48; }
+    .para-view.mode-paragraph .pw.active {
+      opacity: 1;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 700;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .para-view.mode-spotlight .pw { opacity: 0.22; }
+    .para-view.mode-spotlight .pw.near { opacity: 0.48; }
+    .para-view.mode-spotlight .pw.active {
+      opacity: 1;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 700;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .para-view.mode-bionic .pw { font-weight: 400; opacity: 0.82; }
+    .para-view.mode-bionic .pw b { font-weight: 800; color: var(--text); }
+    .para-view.mode-bionic .pw.read { opacity: 0.48; }
+    .para-view.mode-bionic .pw.active,
+    .para-view.mode-bionic .pw.active b {
+      opacity: 1;
+      color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .para-view.mode-ticker .pw { opacity: 0.42; }
+    .para-view.mode-ticker .pw.near { opacity: 0.72; }
+    .para-view.mode-ticker .pw.active {
+      opacity: 1;
+      color: var(--accent);
+      font-weight: 700;
+      background: var(--accent-soft);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .empty-state {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      text-align: center;
+      max-width: 360px;
+      z-index: 3;
+    }
+
+    .empty-state h2 { font-size: 20px; margin: 0 0 8px; }
+    .empty-state p { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
+    .fmt-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .fmt-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .status-pill {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      z-index: 6;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* Alt Kontroller */
+    .controls {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wpm-badge {
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 74px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 26px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .btn-row .icon-btn {
+      padding: 11px 6px;
+      font-size: 13px;
+    }
+
+    /* Modallar */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 86vh;
+      max-height: 86dvh;
+      background: var(--surface);
+      color: var(--text);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 16px 16px calc(22px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      pointer-events: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h3 { margin: 0; font-size: 17px; }
+
+    .section {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .seg-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .seg-btn {
+      flex: 1;
+      min-width: 64px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .seg-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Kitaplık Listesi */
+    .lib-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+    .lib-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .lib-info {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .lib-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lib-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .lib-bar {
+      height: 4px;
+      background: var(--surface-2);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .lib-bar-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+
+    /* Form kontrolleri */
+    .select-input, .text-input {
+      width: 100%;
+      height: 42px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      outline: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .select-input:focus, .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .pct-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pct-input {
+      flex: 0 0 110px;
+      min-width: 110px;
+      height: 42px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 16px;
+      line-height: 1.2;
+      touch-action: manipulation;
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .pct-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .pct-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .preset-chip.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .context-box {
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--text);
+      max-height: 50dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px;
+    }
+
+    .ctx-word { cursor: pointer; padding: 1px 2px; border-radius: 4px; touch-action: manipulation; }
+    .ctx-word.current { background: var(--accent); color: #fff; font-weight: 700; }
+
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 16px;
+      resize: vertical;
+      margin-top: 8px;
+      touch-action: manipulation;
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .bookmark-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .bookmark-item .bm-meta { flex: 1; min-width: 0; cursor: pointer; }
+    .bookmark-item .bm-snippet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .bookmark-item .bm-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .file-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      text-align: center;
+      touch-action: manipulation;
+    }
+
+    .loader-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .loader-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
+    .help-note { font-size: 12px; color: var(--muted); line-height: 1.48; margin-top: 8px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 14px; gap: 10px; }
+    input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; }
+    input[type="file"] { display: none; }
+    .tip-box {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .tip-box b { color: var(--text); }
+    .provider-box { margin-top: 10px; display: none; }
+    .provider-box.show { display: block; }
+  </style>
+</head>
+<body data-theme="dark" data-font="sans">
+  <div class="app">
+    <!-- Üst Bilgi Barı -->
+    <div class="topbar">
+      <div class="book-meta">
+        <div class="book-title" id="bookTitle">Hızlı Okuyucu v5.2</div>
+        <div class="book-stats" id="bookStats">Kitaplık boş</div>
+      </div>
+      <button class="icon-btn" id="openLibraryBtn" type="button">Kitaplık</button>
+      <button class="icon-btn" id="openTtsBtn" type="button">Ses</button>
+      <button class="icon-btn" id="openContextBtn" type="button">Bağlam</button>
+      <button class="icon-btn" id="openSettingsBtn" type="button">Ayar</button>
+    </div>
+
+    <!-- İlerleme Çubuğu -->
+    <div class="progress-wrap" id="progressWrap" title="Konuma atla veya sürükle">
+      <div class="progress-track">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+
+    <!-- Hızlı Mod Şeridi -->
+    <div class="mode-strip" id="modeStrip">
+      <button class="mode-chip" data-mode="rsvp" type="button">ORP / Tek Kelime</button>
+      <button class="mode-chip active" data-mode="paragraph" type="button">Paragraf Takip</button>
+      <button class="mode-chip" data-mode="spotlight" type="button">Spot Işığı</button>
+      <button class="mode-chip" data-mode="bionic" type="button">Biyonik Akış</button>
+      <button class="mode-chip" data-mode="ticker" type="button">Teleprompter</button>
+    </div>
+
+    <!-- Okuma Alanı -->
+    <div class="stage" id="stage">
+      <div class="status-pill" id="statusPill" style="display:none;">Hazır</div>
+
+      <div class="para-meta-fixed" id="paraMetaFixed">
+        <span id="paraLabel">Paragraf 1</span>
+        <span id="paraHint">Kelimeye dokun: oraya atla</span>
+      </div>
+
+      <!-- Tüm paragraf modları için sabit kırmızı odak satırı kılavuzu -->
+      <div class="fixed-line-guide" id="fixedLineGuide"></div>
+      <div class="stage-fade-top" id="fadeTop"></div>
+      <div class="stage-fade-bottom" id="fadeBottom"></div>
+
+      <div class="tap-zones" id="tapZones" style="display:none;">
+        <div class="tap-zone left" id="tapLeft">−15 kelime</div>
+        <div class="tap-zone center" id="tapCenter">Oynat / Duraklat</div>
+        <div class="tap-zone right" id="tapRight">+15 kelime</div>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <h2>Hızlı Okuyucu v5.2</h2>
+        <p>Sabit kırmızı odak satırı, akıcı paragraf geçişleri, kitaplık ve gelişmiş sesli okuma desteği.</p>
+        <div class="fmt-badges">
+          <span class="fmt-badge">EPUB</span>
+          <span class="fmt-badge">PDF</span>
+          <span class="fmt-badge">DOCX</span>
+          <span class="fmt-badge">FB2</span>
+          <span class="fmt-badge">TXT</span>
+          <span class="fmt-badge">HTML</span>
+          <span class="fmt-badge">MD</span>
+          <span class="fmt-badge">RTF</span>
+        </div>
+        <button class="icon-btn primary" id="emptyLoadBtn" type="button" style="padding: 12px 22px; font-size: 15px;">Kitaplığa Ekle</button>
+      </div>
+
+      <div class="focus-frame" id="focusFrame" style="display:none;">
+        <div class="word-display" id="wordDisplay"></div>
+      </div>
+
+      <div class="para-view" id="paraView">
+        <div class="para-card" id="paraCard"></div>
+      </div>
+    </div>
+
+    <!-- Alt Kontroller -->
+    <div class="controls">
+      <div class="speed-row">
+        <div class="wpm-badge" id="wpmBadge">320 WPM</div>
+        <input type="range" id="wpmSlider" min="100" max="900" step="10" value="320" />
+        <button class="icon-btn" id="ttsQuickBtn" type="button" title="Sesli Oku / Durdur">Dinle</button>
+        <button class="icon-btn" id="bookmarkBtn" type="button" title="Yer imi ekle">İm</button>
+      </div>
+      <div class="btn-row">
+        <button class="icon-btn" id="backParaBtn" type="button">−100</button>
+        <button class="icon-btn" id="backBtn" type="button">−15</button>
+        <button class="icon-btn primary" id="playBtn" type="button">Oynat</button>
+        <button class="icon-btn" id="fwdBtn" type="button">+15</button>
+        <button class="icon-btn" id="fwdParaBtn" type="button">+100</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KİTAPLIK / YÜKLEME MODALI -->
+  <div class="modal-backdrop" id="libraryModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Kitaplık &amp; Yer İmleri</h3>
+        <button class="icon-btn" data-close="libraryModal" type="button">Kapat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Konuma Git (Yüzde)</div>
+        <form id="jumpPercentForm" class="pct-row" action="javascript:void(0);">
+          <input
+            type="text"
+            inputmode="decimal"
+            enterkeyhint="go"
+            autocomplete="off"
+            id="jumpPercent"
+            class="pct-input"
+            placeholder="0–100"
+          />
+          <button class="icon-btn primary" id="jumpPercentBtn" type="submit" style="flex:1; height:42px;">Yüzdeye Git</button>
+        </form>
+        <div class="pct-presets">
+          <button class="icon-btn" data-pct="10" type="button">%10</button>
+          <button class="icon-btn" data-pct="25" type="button">%25</button>
+          <button class="icon-btn" data-pct="50" type="button">%50</button>
+          <button class="icon-btn" data-pct="75" type="button">%75</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <span>Kitaplığım</span>
+          <span id="libCountLabel" style="font-weight:600; color:var(--accent);">0 kitap</span>
+        </div>
+        <div id="libraryList"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Kitaplığa Yeni Dosya Ekle</div>
+        <label class="file-label" for="fileInput">Kitap / Belge Seç</label>
+        <input
+          type="file"
+          id="fileInput"
+          accept=".epub,.pdf,.docx,.fb2,.txt,.html,.htm,.md,.markdown,.rtf,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html,text/markdown,application/rtf"
+        />
+        <div class="loader-bar" id="loaderBar"><div class="loader-fill" id="loaderFill"></div></div>
+        <div class="help-note" id="importStatus">
+          Desteklenenler: <b>.epub, .pdf, .docx, .fb2, .txt, .html, .md, .rtf</b>.
+          Eklediğin her kitap ayrı ayrı kaydedilir; kendi kaldığı yer ve yer imleriyle korunur.
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Veya Metin Yapıştır</div>
+        <textarea id="pasteInput" placeholder="Romanın bir bölümünü buraya yapıştırıp kitaplığa ekleyebilirsin..."></textarea>
+        <button class="icon-btn primary" id="loadPasteBtn" type="button" style="width:100%; margin-top:8px; padding:10px;">Yapıştırılan Metni Kitaplığa Ekle</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Bu Kitabın Yer İmleri</div>
+        <div id="bookmarksList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SESLİ OKUMA (TTS) MODALI -->
+  <div class="modal-backdrop" id="ttsModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Sesli Okuma (TTS)</h3>
+        <button class="icon-btn" data-close="ttsModal" type="button">Kapat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Ses Motoru</div>
+        <div class="seg-group" id="ttsProviderGroup">
+          <button class="seg-btn active" data-provider="browser" type="button">Cihaz (Ücretsiz)</button>
+          <button class="seg-btn" data-provider="elevenlabs" type="button">ElevenLabs AI</button>
+          <button class="seg-btn" data-provider="openai" type="button">OpenAI Ses</button>
+        </div>
+
+        <!-- Cihaz Sesleri -->
+        <div id="providerBrowserBox" class="provider-box show">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-size:12px; font-weight:600; color:var(--muted);" id="voiceCountLabel">Tüm cihaz sesleri</span>
+            <button class="icon-btn" id="refreshVoicesBtn" type="button" style="padding:4px 8px; font-size:11px;">Yenile</button>
+          </div>
+          <select id="voiceSelect" class="select-input">
+            <option value="">Sesler yükleniyor...</option>
+          </select>
+        </div>
+
+        <!-- ElevenLabs AI Sesleri -->
+        <div id="providerElevenBox" class="provider-box">
+          <input type="password" id="elevenKeyInput" class="text-input" placeholder="ElevenLabs API Anahtarı (xi-...)" autocomplete="off" />
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <select id="elevenVoiceSelect" class="select-input" style="flex:1;">
+              <option value="21m00Tcm4TlvDq8ikWAM">Rachel — Sıcak &amp; Doğal Kadın</option>
+              <option value="EXAVITQu4vr4xnSDxMaL">Sarah — Yumuşak Anlatıcı</option>
+              <option value="pNInz6obpgDQGcFmaJgB">Adam — Derin Erkek</option>
+              <option value="ErXwobaYiN019PkySvjV">Antoni — Samimi Genç Erkek</option>
+              <option value="TxGEqnHWrfWFTfGW9XjX">Josh — Belgesel / Roman</option>
+              <option value="MF3mGyEYCl7XYWbV9V6O">Elli — Canlı &amp; Duygusal</option>
+              <option value="onwK4e9ZLuTAKqWW03F9">Daniel — Sakin Radyo Sesi</option>
+              <option value="JBFqnCBsd6RMkjVDRZzb">George — Klasik Hikaye Anlatıcı</option>
+            </select>
+            <button class="icon-btn" id="loadElevenVoicesBtn" type="button" style="padding:0 10px;">Hesap</button>
+          </div>
+          <div class="help-note">API anahtarın yalnızca bu cihazda saklanır; <b>eleven_multilingual_v2</b> modeli Türkçe dahil çok doğal okur. "Hesap" ile kendi hesabındaki özel sesleri de çekebilirsin.</div>
+        </div>
+
+        <!-- OpenAI Sesleri -->
+        <div id="providerOpenaiBox" class="provider-box">
+          <input type="password" id="openaiKeyInput" class="text-input" placeholder="OpenAI API Anahtarı (sk-...)" autocomplete="off" />
+          <select id="openaiVoiceSelect" class="select-input" style="margin-top:8px;">
+            <option value="nova">Nova — Doğal &amp; Sıcak Kadın</option>
+            <option value="shimmer">Shimmer — Yumuşak &amp; Akıcı Kadın</option>
+            <option value="coral">Coral — İfade Gücü Yüksek Kadın</option>
+            <option value="sage">Sage — Sakin &amp; Berrak</option>
+            <option value="alloy">Alloy — Dengeli Nötr</option>
+            <option value="echo">Echo — Sıcak Erkek</option>
+            <option value="onyx">Onyx — Tok &amp; Derin Erkek</option>
+            <option value="ash">Ash — Doğal Konuşma Erkek</option>
+            <option value="fable">Fable — Hikaye Anlatıcısı</option>
+          </select>
+          <div class="help-note">API anahtarın yalnızca bu cihazda saklanır; <b>tts-1</b> ile çok hızlı ve insansı ses üretir.</div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button class="icon-btn primary" id="ttsToggleModalBtn" type="button" style="flex:1; padding:11px;">Sesli Okumayı Başlat</button>
+          <button class="icon-btn" id="ttsTestBtn" type="button" style="padding:11px 14px;">Dene</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">İnsansı Anlatım Profilleri</div>
+        <div class="preset-chips" id="voicePresetGroup">
+          <button class="preset-chip active" data-preset="natural" type="button">Doğal Roman</button>
+          <button class="preset-chip" data-preset="calm" type="button">Sakin &amp; Masalsı</button>
+          <button class="preset-chip" data-preset="deep" type="button">Tok Anlatıcı</button>
+          <button class="preset-chip" data-preset="lively" type="button">Canlı Diyalog</button>
+          <button class="preset-chip" data-preset="fast" type="button">Hızlı Dinleme</button>
+          <button class="preset-chip" data-preset="bedtime" type="button">Gece / Yavaş</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Konuşma Ritmi &amp; Nefes</div>
+        <div class="speed-row">
+          <span style="min-width:68px; font-size:13px; font-weight:600;">Hız</span>
+          <input type="range" id="ttsRateSlider" min="0.6" max="1.8" step="0.05" value="0.95" />
+          <span id="ttsRateLabel" style="min-width:44px; text-align:right; font-size:13px; font-weight:700; color:var(--accent);">0.95×</span>
+        </div>
+        <div class="speed-row" style="margin-top:6px;">
+          <span style="min-width:68px; font-size:13px; font-weight:600;">Ton</span>
+          <input type="range" id="ttsPitchSlider" min="0.7" max="1.3" step="0.05" value="0.98" />
+          <span id="ttsPitchLabel" style="min-width:44px; text-align:right; font-size:13px; font-weight:700; color:var(--accent);">0.98</span>
+        </div>
+        <div class="speed-row" style="margin-top:6px;">
+          <span style="min-width:68px; font-size:13px; font-weight:600;">Nefes</span>
+          <input type="range" id="ttsPauseSlider" min="0" max="900" step="50" value="350" />
+          <span id="ttsPauseLabel" style="min-width:44px; text-align:right; font-size:13px; font-weight:700; color:var(--accent);">350ms</span>
+        </div>
+        <label class="toggle-row" style="margin-top:6px;">
+          <span>Paragraf ve cümle aralarında doğal es ver</span>
+          <input type="checkbox" id="ttsNaturalPauseToggle" checked />
+        </label>
+        <div class="help-note" id="ttsStatusNote">
+          Sesli okuma mevcut cümleden başlar ve sabit kırmızı satırda metni otomatik takip eder.
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Ücretsiz En İyi Türkçe Ses İpucu</div>
+        <div class="tip-box" style="margin-top:0;">
+          • <b>iPhone:</b> Ayarlar → Erişilebilirlik → Sesli İçerik → Sesler → Türkçe → <b>Yelda (Geliştirilmiş / Premium)</b> veya <b>Cem</b> sesini indirip burada <b>Yenile</b>ye bas.<br />
+          • <b>Bilgisayar:</b> <b>Microsoft Edge</b> ile açtığında ücretsiz <b>Emel / Ahmet Online (Natural)</b> sesleri otomatik listelenir.<br />
+          • <b>Stüdyo / İnsan Gibi:</b> Üstten <b>ElevenLabs AI</b> veya <b>OpenAI Ses</b> seçip API anahtarını girebilirsin.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAĞLAM (SAHNE) MODALI -->
+  <div class="modal-backdrop" id="contextModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Bağlam Görünümü</h3>
+        <button class="icon-btn" data-close="contextModal" type="button">Kapat</button>
+      </div>
+      <div class="help-note" style="margin-top:0; margin-bottom:8px;">
+        Herhangi bir kelimeye dokunarak okuma konumunu oraya taşıyabilirsin.
+      </div>
+      <div class="section context-box" id="contextBox"></div>
+    </div>
+  </div>
+
+  <!-- AYARLAR MODALI -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Okuma Ayarları</h3>
+        <button class="icon-btn" data-close="settingsModal" type="button">Kapat</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Tema</div>
+        <div class="seg-group" id="themeGroup">
+          <button class="seg-btn active" data-theme="dark" type="button">Koyu</button>
+          <button class="seg-btn" data-theme="oled" type="button">OLED</button>
+          <button class="seg-btn" data-theme="sepia" type="button">Sepya</button>
+          <button class="seg-btn" data-theme="light" type="button">Açık</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Yazı Tipi</div>
+        <div class="seg-group" id="fontGroup">
+          <button class="seg-btn active" data-font="sans" type="button">Modern Sans</button>
+          <button class="seg-btn" data-font="serif" type="button">Kitap (Serif)</button>
+          <button class="seg-btn" data-font="mono" type="button">Mono</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Kelime Grubu (Chunk)</div>
+        <div class="seg-group" id="chunkGroup">
+          <button class="seg-btn active" data-chunk="1" type="button">1 Kelime</button>
+          <button class="seg-btn" data-chunk="2" type="button">2 Kelime</button>
+          <button class="seg-btn" data-chunk="3" type="button">3 Kelime</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Yazı Boyutu (ORP)</div>
+        <div class="speed-row">
+          <span id="fontSizeLabel" style="min-width:48px; font-size:13px; font-weight:600;">38px</span>
+          <input type="range" id="fontSizeSlider" min="22" max="58" step="2" value="38" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Yazı Boyutu (Paragraf Modları)</div>
+        <div class="speed-row">
+          <span id="paraFontLabel" style="min-width:48px; font-size:13px; font-weight:600;">20px</span>
+          <input type="range" id="paraFontSlider" min="14" max="32" step="1" value="20" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Roman Akışı</div>
+        <label class="toggle-row">
+          <span>Sabit satır kılavuz çizgisini göster</span>
+          <input type="checkbox" id="lineGuideToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Noktalama duraklaması (., !, ?, virgül)</span>
+          <input type="checkbox" id="smartPauseToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Uzun kelimede hafif yavaşlama</span>
+          <input type="checkbox" id="longWordToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Başlangıçta ısınma rampası</span>
+          <input type="checkbox" id="warmupToggle" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Okurken ekranı açık tut (Wake Lock)</span>
+          <input type="checkbox" id="wakeLockToggle" checked />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // --- IndexedDB (Çoklu Kitaplık + Ayarlar + Eski sürümlerden otomatik taşıma) ---
+      const DB_NAME = "HizliOkuyucuDB_v1";
+      const STORE = "state";
+      const LEGACY_KEY = "activeBook";
+      const LEGACY_BOOK_KEY = "activeBookData";
+      const LEGACY_META_KEY = "activeBookMeta";
+      const SETTINGS_KEY = "appSettings_v4";
+      const LIBRARY_KEY = "libraryIndex_v4";
+      const BOOK_PREFIX = "book_v4_";
+
+      const THEME_COLORS = {
+        dark: "#1c1c1f",
+        oled: "#0e0e10",
+        sepia: "#ebe1c9",
+        light: "#ffffff"
+      };
+
+      const VOICE_PRESETS = {
+        natural: { rate: 0.95, pitch: 0.98, pauseMs: 350, naturalPause: true },
+        calm:    { rate: 0.85, pitch: 0.94, pauseMs: 480, naturalPause: true },
+        deep:    { rate: 0.90, pitch: 0.82, pauseMs: 420, naturalPause: true },
+        lively:  { rate: 1.05, pitch: 1.06, pauseMs: 260, naturalPause: true },
+        fast:    { rate: 1.25, pitch: 1.00, pauseMs: 180, naturalPause: true },
+        bedtime: { rate: 0.75, pitch: 0.90, pauseMs: 600, naturalPause: true }
+      };
+
+      let dbInstance = null;
+      let wakeLockSentinel = null;
+      let scrollAnimRaf = null;
+
+      function openDB() {
+        if (dbInstance) return Promise.resolve(dbInstance);
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+          };
+          req.onsuccess = () => { dbInstance = req.result; resolve(dbInstance); };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function putKey(key, value) {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).put(value, key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.warn("IndexedDB kayıt hatası:", key, err);
+        }
+      }
+
+      async function deleteKey(key) {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).delete(key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.warn("IndexedDB silme hatası:", key, err);
+        }
+      }
+
+      async function getKey(key) {
+        try {
+          const db = await openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, "readonly");
+            const req = tx.objectStore(STORE).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (err) {
+          console.warn("IndexedDB okuma hatası:", key, err);
+          return null;
+        }
+      }
+
+      // --- Wake Lock ---
+      async function requestWakeLock() {
+        if (!state.keepAwake || !("wakeLock" in navigator)) return;
+        try {
+          if (wakeLockSentinel) return;
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel.addEventListener("release", () => { wakeLockSentinel = null; });
+        } catch (_) {}
+      }
+
+      function releaseWakeLock() {
+        if (wakeLockSentinel) {
+          wakeLockSentinel.release().catch(() => {});
+          wakeLockSentinel = null;
+        }
+      }
+
+      // --- Uygulama Durumu ---
+      const state = {
+        library: [],
+        activeBookId: null,
+        title: "Hızlı Okuyucu v5.2",
+        words: [],
+        paraStarts: [],
+        paraStartSet: new Set([0]),
+        index: 0,
+        bookmarks: [],
+        playing: false,
+        timer: null,
+        wpm: 320,
+        chunkSize: 1,
+        fontSize: 38,
+        paraFontSize: 20,
+        theme: "dark",
+        font: "sans",
+        mode: "paragraph",
+        showLineGuide: true,
+        smartPause: true,
+        longWordSlow: true,
+        warmup: true,
+        keepAwake: true,
+        warmupCount: 0,
+        saveTimeout: null,
+        // Çoklu paragraf penceresi (O(1) hızlı kelime güncelleme)
+        renderedWindowStartP: -1,
+        renderedWindowEndP: -1,
+        renderedMode: "",
+        lastActiveTop: -1,
+        wordEls: new Map(),
+        prevHighlightedIdx: [],
+        lastActiveIdx: -1,
+        // TTS (Sesli Okuma)
+        ttsProvider: "browser", // browser | elevenlabs | openai
+        ttsSpeaking: false,
+        ttsVoiceURI: "",
+        ttsPreset: "natural",
+        ttsRate: 0.95,
+        ttsPitch: 0.98,
+        ttsPauseMs: 350,
+        ttsNaturalPause: true,
+        ttsTimer: null,
+        ttsUtterance: null,
+        ttsAudio: null,
+        ttsAudioUrl: null,
+        elevenKey: "",
+        elevenVoiceId: "21m00Tcm4TlvDq8ikWAM",
+        openaiKey: "",
+        openaiVoice: "nova",
+        availableVoices: []
+      };
+
+      const el = {
+        themeColorMeta: document.getElementById("themeColorMeta"),
+        bookTitle: document.getElementById("bookTitle"),
+        bookStats: document.getElementById("bookStats"),
+        progressWrap: document.getElementById("progressWrap"),
+        progressBar: document.getElementById("progressBar"),
+        modeStrip: document.getElementById("modeStrip"),
+        emptyState: document.getElementById("emptyState"),
+        focusFrame: document.getElementById("focusFrame"),
+        fixedLineGuide: document.getElementById("fixedLineGuide"),
+        paraMetaFixed: document.getElementById("paraMetaFixed"),
+        fadeTop: document.getElementById("fadeTop"),
+        fadeBottom: document.getElementById("fadeBottom"),
+        tapZones: document.getElementById("tapZones"),
+        paraView: document.getElementById("paraView"),
+        paraLabel: document.getElementById("paraLabel"),
+        paraCard: document.getElementById("paraCard"),
+        wordDisplay: document.getElementById("wordDisplay"),
+        statusPill: document.getElementById("statusPill"),
+        wpmBadge: document.getElementById("wpmBadge"),
+        wpmSlider: document.getElementById("wpmSlider"),
+        playBtn: document.getElementById("playBtn"),
+        ttsQuickBtn: document.getElementById("ttsQuickBtn"),
+        backBtn: document.getElementById("backBtn"),
+        fwdBtn: document.getElementById("fwdBtn"),
+        backParaBtn: document.getElementById("backParaBtn"),
+        fwdParaBtn: document.getElementById("fwdParaBtn"),
+        bookmarkBtn: document.getElementById("bookmarkBtn"),
+        fileInput: document.getElementById("fileInput"),
+        pasteInput: document.getElementById("pasteInput"),
+        loadPasteBtn: document.getElementById("loadPasteBtn"),
+        importStatus: document.getElementById("importStatus"),
+        loaderBar: document.getElementById("loaderBar"),
+        loaderFill: document.getElementById("loaderFill"),
+        libraryList: document.getElementById("libraryList"),
+        libCountLabel: document.getElementById("libCountLabel"),
+        bookmarksList: document.getElementById("bookmarksList"),
+        contextBox: document.getElementById("contextBox"),
+        fontSizeSlider: document.getElementById("fontSizeSlider"),
+        fontSizeLabel: document.getElementById("fontSizeLabel"),
+        paraFontSlider: document.getElementById("paraFontSlider"),
+        paraFontLabel: document.getElementById("paraFontLabel"),
+        lineGuideToggle: document.getElementById("lineGuideToggle"),
+        smartPauseToggle: document.getElementById("smartPauseToggle"),
+        longWordToggle: document.getElementById("longWordToggle"),
+        warmupToggle: document.getElementById("warmupToggle"),
+        wakeLockToggle: document.getElementById("wakeLockToggle"),
+        jumpPercentForm: document.getElementById("jumpPercentForm"),
+        jumpPercent: document.getElementById("jumpPercent"),
+        // TTS
+        providerBrowserBox: document.getElementById("providerBrowserBox"),
+        providerElevenBox: document.getElementById("providerElevenBox"),
+        providerOpenaiBox: document.getElementById("providerOpenaiBox"),
+        voiceCountLabel: document.getElementById("voiceCountLabel"),
+        voiceSelect: document.getElementById("voiceSelect"),
+        refreshVoicesBtn: document.getElementById("refreshVoicesBtn"),
+        elevenKeyInput: document.getElementById("elevenKeyInput"),
+        elevenVoiceSelect: document.getElementById("elevenVoiceSelect"),
+        loadElevenVoicesBtn: document.getElementById("loadElevenVoicesBtn"),
+        openaiKeyInput: document.getElementById("openaiKeyInput"),
+        openaiVoiceSelect: document.getElementById("openaiVoiceSelect"),
+        ttsToggleModalBtn: document.getElementById("ttsToggleModalBtn"),
+        ttsTestBtn: document.getElementById("ttsTestBtn"),
+        ttsRateSlider: document.getElementById("ttsRateSlider"),
+        ttsRateLabel: document.getElementById("ttsRateLabel"),
+        ttsPitchSlider: document.getElementById("ttsPitchSlider"),
+        ttsPitchLabel: document.getElementById("ttsPitchLabel"),
+        ttsPauseSlider: document.getElementById("ttsPauseSlider"),
+        ttsPauseLabel: document.getElementById("ttsPauseLabel"),
+        ttsNaturalPauseToggle: document.getElementById("ttsNaturalPauseToggle"),
+        ttsStatusNote: document.getElementById("ttsStatusNote")
+      };
+
+      function applyTheme(theme) {
+        state.theme = THEME_COLORS[theme] ? theme : "dark";
+        document.body.dataset.theme = state.theme;
+        if (el.themeColorMeta) el.themeColorMeta.setAttribute("content", THEME_COLORS[state.theme]);
+        document.querySelectorAll("#themeGroup .seg-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.theme === state.theme)
+        );
+      }
+
+      function applyFont(font) {
+        state.font = ["sans", "serif", "mono"].includes(font) ? font : "sans";
+        document.body.dataset.font = state.font;
+        document.querySelectorAll("#fontGroup .seg-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.font === state.font)
+        );
+      }
+
+      function applyTtsProviderUI() {
+        document.querySelectorAll("#ttsProviderGroup .seg-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.provider === state.ttsProvider)
+        );
+        el.providerBrowserBox.classList.toggle("show", state.ttsProvider === "browser");
+        el.providerElevenBox.classList.toggle("show", state.ttsProvider === "elevenlabs");
+        el.providerOpenaiBox.classList.toggle("show", state.ttsProvider === "openai");
+      }
+
+      function invalidateParaWindow() {
+        state.renderedWindowStartP = -1;
+        state.renderedWindowEndP = -1;
+        state.lastActiveTop = -1;
+        state.wordEls.clear();
+        state.prevHighlightedIdx = [];
+        state.lastActiveIdx = -1;
+      }
+
+      // --- Metin İşleme ---
+      function tokenizeWithParagraphs(rawText) {
+        const cleaned = String(rawText || "")
+          .replace(/\r\n/g, "\n")
+          .replace(/\u00a0/g, " ")
+          .replace(/([a-zA-ZçğıöşüÇĞİÖŞÜ])-\s*\n\s*([a-zA-ZçğıöşüÇĞİÖŞÜ])/g, "$1$2");
+
+        const rawBlocks = cleaned.split(/\n\s*\n+/).map((b) => b.trim()).filter(Boolean);
+        const words = [];
+        const paraStarts = [];
+
+        const pushSmartChunks = (blockWords) => {
+          let cur = 0;
+          while (cur < blockWords.length) {
+            paraStarts.push(words.length);
+            const remaining = blockWords.length - cur;
+            if (remaining <= 95) {
+              for (let i = cur; i < blockWords.length; i++) words.push(blockWords[i]);
+              break;
+            }
+            let cut = Math.min(cur + 68, blockWords.length - 1);
+            let found = false;
+            for (let i = cur + 44; i <= Math.min(cur + 90, blockWords.length - 1); i++) {
+              if (/[.!?…]["”'’)]*$/.test(blockWords[i])) { cut = i + 1; found = true; break; }
+            }
+            if (!found) cut = Math.min(cur + 68, blockWords.length);
+            for (let i = cur; i < cut; i++) words.push(blockWords[i]);
+            cur = cut;
+          }
+        };
+
+        for (const blk of rawBlocks) {
+          const bw = blk.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+          if (!bw.length) continue;
+          if (bw.length > 105) pushSmartChunks(bw);
+          else {
+            paraStarts.push(words.length);
+            for (const w of bw) words.push(w);
+          }
+        }
+        return { words, paraStarts: paraStarts.length ? paraStarts : [0] };
+      }
+
+      function buildParaStartsFromWords(words) {
+        const starts = [];
+        let cur = 0;
+        while (cur < words.length) {
+          starts.push(cur);
+          if (words.length - cur <= 85) break;
+          let cut = cur + 60;
+          for (let i = cur + 42; i <= Math.min(cur + 85, words.length - 1); i++) {
+            if (/[.!?…]["”'’)]*$/.test(words[i])) { cut = i + 1; break; }
+          }
+          cur = cut;
+        }
+        return starts.length ? starts : [0];
+      }
+
+      function findParagraphForIndex(wordIdx) {
+        const ps = state.paraStarts;
+        if (!ps.length) return { pIdx: 0, start: 0, end: state.words.length };
+        let lo = 0, hi = ps.length - 1, ans = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (ps[mid] <= wordIdx) { ans = mid; lo = mid + 1; }
+          else hi = mid - 1;
+        }
+        const start = ps[ans];
+        const end = ans + 1 < ps.length ? ps[ans + 1] : state.words.length;
+        return { pIdx: ans, start, end };
+      }
+
+      function getOrpIndex(word) {
+        const clean = word.replace(/^[^\p{L}\p{N}]+/u, "");
+        const leadOffset = clean ? word.indexOf(clean) : 0;
+        const len = clean.length;
+        let idx = 0;
+        if (len <= 1) idx = 0;
+        else if (len <= 5) idx = 1;
+        else if (len <= 9) idx = 2;
+        else if (len <= 13) idx = 3;
+        else idx = 4;
+        return Math.max(0, leadOffset) + idx;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      function toBionicWord(word) {
+        const m = word.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}]+)(.*)$/u);
+        if (!m) return escapeHtml(word);
+        const [, lead, core, tail] = m;
+        const boldLen = core.length <= 1 ? 1 : core.length <= 3 ? 1 : Math.ceil(core.length * 0.45);
+        return `${escapeHtml(lead)}<b>${escapeHtml(core.slice(0, boldLen))}</b>${escapeHtml(core.slice(boldLen))}${escapeHtml(tail)}`;
+      }
+
+      // --- Sabit Kırmızı Satır Kilitleme (Tüm Modlar) ---
+      // Kırmızı kelimenin bulunduğu satırı HER ZAMAN ekranın sabit odak hizasında tutar.
+      // Aynı satırda kırmızı kelime sağa-sola gider, satır bitince paragraf akıcı şekilde yukarı kayar.
+      function cancelScrollAnim() {
+        if (scrollAnimRaf !== null) {
+          cancelAnimationFrame(scrollAnimRaf);
+          scrollAnimRaf = null;
+        }
+      }
+
+      function getFixedAnchorY() {
+        if (el.fixedLineGuide && el.fixedLineGuide.style.display !== "none") {
+          const gRect = el.fixedLineGuide.getBoundingClientRect();
+          if (gRect.height > 0) return gRect.top + gRect.height * 0.5;
+        }
+        const cRect = el.paraView.getBoundingClientRect();
+        return cRect.top + cRect.height * 0.46;
+      }
+
+      function lockActiveWordToFixedRow(target, smooth) {
+        if (!el.paraView || !target) return;
+        const fixedAnchorY = getFixedAnchorY();
+        const tRect = target.getBoundingClientRect();
+        const wordCenterY = tRect.top + tRect.height * 0.5;
+        const delta = wordCenterY - fixedAnchorY;
+        if (Math.abs(delta) < 1) return;
+
+        const startTop = el.paraView.scrollTop;
+        const targetTop = Math.max(0, startTop + delta);
+
+        cancelScrollAnim();
+
+        if (!smooth || Math.abs(targetTop - startTop) > el.paraView.clientHeight * 1.2) {
+          el.paraView.scrollTop = targetTop;
+          return;
+        }
+
+        const duration = 150;
+        const startTime = performance.now();
+        const stepAnim = (now) => {
+          const t = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.paraView.scrollTop = startTop + (targetTop - startTop) * eased;
+          if (t < 1) {
+            scrollAnimRaf = requestAnimationFrame(stepAnim);
+          } else {
+            scrollAnimRaf = null;
+            el.paraView.scrollTop = targetTop;
+          }
+        };
+        scrollAnimRaf = requestAnimationFrame(stepAnim);
+      }
+
+      function extractTextFromHtmlString(htmlStr) {
+        const doc = new DOMParser().parseFromString(htmlStr, "text/html");
+        doc.querySelectorAll("script, style, noscript, nav, svg, head, title").forEach((n) => n.remove());
+        const body = doc.body || doc.documentElement;
+        if (!body) return "";
+        body.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+        const blockSelector = "p, div, h1, h2, h3, h4, h5, h6, li, blockquote, tr, section, article";
+        const blocks = [];
+        const candidates = body.querySelectorAll(blockSelector);
+        if (candidates.length) {
+          candidates.forEach((node) => {
+            if (node.querySelector(blockSelector)) return;
+            const t = (node.textContent || "").replace(/\s+/g, " ").trim();
+            if (t) blocks.push(t);
+          });
+        }
+        if (blocks.length) return blocks.join("\n\n");
+        return (body.textContent || "").replace(/[ \t]+/g, " ").trim();
+      }
+
+      function decodeTextBuffer(buf) {
+        let text = "";
+        try { text = new TextDecoder("utf-8", { fatal: false }).decode(buf); } catch (_) {}
+        const replacementCount = (text.match(/\uFFFD/g) || []).length;
+        if (replacementCount > 2) {
+          try {
+            const win1254 = new TextDecoder("windows-1254").decode(buf);
+            if ((win1254.match(/\uFFFD/g) || []).length < replacementCount) return win1254;
+          } catch (_) {}
+        }
+        return text;
+      }
+
+      function resolveZipPath(baseDir, relPath) {
+        const cleanRel = String(relPath || "").split("#")[0].split("?")[0];
+        let decoded = cleanRel;
+        try { decoded = decodeURIComponent(cleanRel); } catch (_) {}
+        const combined = (baseDir ? baseDir + "/" : "") + decoded;
+        const parts = [];
+        for (const p of combined.split("/")) {
+          if (!p || p === ".") continue;
+          if (p === "..") parts.pop();
+          else parts.push(p);
+        }
+        return parts.join("/");
+      }
+
+      function findZipFile(zip, path) {
+        if (!path) return null;
+        if (zip.files[path]) return zip.files[path];
+        const lower = path.toLowerCase();
+        const foundKey = Object.keys(zip.files).find((k) => k.toLowerCase() === lower);
+        return foundKey ? zip.files[foundKey] : null;
+      }
+
+      // --- Kalıcı Kayıt ---
+      function syncActiveBookToLibraryMeta() {
+        if (!state.activeBookId) return;
+        const item = state.library.find((b) => b.id === state.activeBookId);
+        if (item) {
+          item.index = state.index;
+          item.bookmarks = state.bookmarks;
+          item.lastRead = Date.now();
+        }
+      }
+
+      function buildSettingsSnapshot() {
+        return {
+          activeBookId: state.activeBookId,
+          wpm: state.wpm,
+          chunkSize: state.chunkSize,
+          fontSize: state.fontSize,
+          paraFontSize: state.paraFontSize,
+          theme: state.theme,
+          font: state.font,
+          mode: state.mode,
+          showLineGuide: state.showLineGuide,
+          smartPause: state.smartPause,
+          longWordSlow: state.longWordSlow,
+          warmup: state.warmup,
+          keepAwake: state.keepAwake,
+          ttsProvider: state.ttsProvider,
+          ttsVoiceURI: state.ttsVoiceURI,
+          ttsPreset: state.ttsPreset,
+          ttsRate: state.ttsRate,
+          ttsPitch: state.ttsPitch,
+          ttsPauseMs: state.ttsPauseMs,
+          ttsNaturalPause: state.ttsNaturalPause,
+          elevenKey: state.elevenKey,
+          elevenVoiceId: state.elevenVoiceId,
+          openaiKey: state.openaiKey,
+          openaiVoice: state.openaiVoice
+        };
+      }
+
+      function persistStateNow() {
+        clearTimeout(state.saveTimeout);
+        syncActiveBookToLibraryMeta();
+        putKey(LIBRARY_KEY, state.library);
+        putKey(SETTINGS_KEY, buildSettingsSnapshot());
+      }
+
+      function scheduleStateSave() {
+        clearTimeout(state.saveTimeout);
+        state.saveTimeout = setTimeout(() => {
+          syncActiveBookToLibraryMeta();
+          putKey(LIBRARY_KEY, state.library);
+          putKey(SETTINGS_KEY, buildSettingsSnapshot());
+        }, 500);
+      }
+
+      // --- Kitaplık Yönetimi ---
+      async function addBookToLibrary(title, parsed, formatLabel, summaryNote) {
+        if (!parsed.words.length) {
+          el.importStatus.textContent = "Dosya içinde okunabilir metin bulunamadı.";
+          return;
+        }
+        stopTts();
+        pause();
+        syncActiveBookToLibraryMeta();
+
+        const id = "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+        const entry = {
+          id,
+          title: title || "Yüklenen Kitap",
+          wordCount: parsed.words.length,
+          paraCount: parsed.paraStarts.length,
+          index: 0,
+          bookmarks: [],
+          format: (formatLabel || "TXT").toUpperCase(),
+          addedAt: Date.now(),
+          lastRead: Date.now()
+        };
+
+        await putKey(BOOK_PREFIX + id, {
+          title: entry.title,
+          words: parsed.words,
+          paraStarts: parsed.paraStarts
+        });
+
+        state.library.unshift(entry);
+        state.activeBookId = id;
+        state.title = entry.title;
+        state.words = parsed.words;
+        state.paraStarts = parsed.paraStarts;
+        state.paraStartSet = new Set(parsed.paraStarts);
+        state.index = 0;
+        state.bookmarks = [];
+        invalidateParaWindow();
+
+        await putKey(LIBRARY_KEY, state.library);
+        await putKey(SETTINGS_KEY, buildSettingsSnapshot());
+
+        renderLibrary();
+        renderBookmarks();
+        renderCurrent();
+        closeModal("libraryModal");
+        el.importStatus.textContent = summaryNote || `Eklendi: ${parsed.words.length} kelime, ${parsed.paraStarts.length} paragraf.`;
+      }
+
+      async function switchBook(bookId) {
+        if (bookId === state.activeBookId && state.words.length) {
+          closeModal("libraryModal");
+          return;
+        }
+        const meta = state.library.find((b) => b.id === bookId);
+        if (!meta) return;
+
+        stopTts();
+        pause();
+        syncActiveBookToLibraryMeta();
+
+        const data = await getKey(BOOK_PREFIX + bookId);
+        if (!data || !Array.isArray(data.words)) {
+          el.importStatus.textContent = "Bu kitabın metin verisi bulunamadı.";
+          return;
+        }
+
+        const paraStarts = Array.isArray(data.paraStarts) && data.paraStarts.length
+          ? data.paraStarts
+          : buildParaStartsFromWords(data.words);
+
+        state.activeBookId = meta.id;
+        state.title = data.title || meta.title;
+        state.words = data.words;
+        state.paraStarts = paraStarts;
+        state.paraStartSet = new Set(paraStarts);
+        state.index = Math.max(0, Math.min(Number(meta.index) || 0, data.words.length - 1));
+        state.bookmarks = Array.isArray(meta.bookmarks) ? meta.bookmarks : [];
+        invalidateParaWindow();
+        meta.lastRead = Date.now();
+
+        persistStateNow();
+        renderLibrary();
+        renderBookmarks();
+        renderCurrent();
+        closeModal("libraryModal");
+        flashPill(`Açıldı: ${state.title}`);
+      }
+
+      async function deleteBookFromLibrary(bookId) {
+        const idx = state.library.findIndex((b) => b.id === bookId);
+        if (idx === -1) return;
+        const wasActive = bookId === state.activeBookId;
+        if (wasActive) { stopTts(); pause(); }
+        state.library.splice(idx, 1);
+        await deleteKey(BOOK_PREFIX + bookId);
+
+        if (wasActive) {
+          state.activeBookId = null;
+          state.words = [];
+          state.paraStarts = [];
+          state.paraStartSet = new Set([0]);
+          state.index = 0;
+          state.bookmarks = [];
+          state.title = "Hızlı Okuyucu v5.2";
+          invalidateParaWindow();
+
+          if (state.library.length) {
+            await switchBook(state.library[0].id);
+            return;
+          }
+        }
+
+        persistStateNow();
+        renderLibrary();
+        renderBookmarks();
+        renderCurrent();
+      }
+
+      function renderLibrary() {
+        const count = state.library.length;
+        el.libCountLabel.textContent = `${count} kitap`;
+        if (!count) {
+          el.libraryList.innerHTML = `<div class="help-note" style="margin:0;">Kitaplığın boş. Aşağıdan dosya seçerek veya metin yapıştırarak ilk kitabını ekle.</div>`;
+          return;
+        }
+        const sorted = [...state.library].sort((a, b) => (b.lastRead || 0) - (a.lastRead || 0));
+        el.libraryList.innerHTML = sorted.map((b) => {
+          const isActive = b.id === state.activeBookId;
+          const curIdx = isActive ? state.index : (Number(b.index) || 0);
+          const pct = b.wordCount ? Math.min(100, (((curIdx + 1) / b.wordCount) * 100)).toFixed(1) : "0.0";
+          return `
+            <div class="lib-item ${isActive ? "active" : ""}">
+              <div class="lib-info" data-lib-open="${b.id}">
+                <div class="lib-title">${escapeHtml(b.title)}</div>
+                <div class="lib-sub">${b.format || "TXT"} • ${b.wordCount.toLocaleString("tr-TR")} kelime • %${pct}${isActive ? " • Açık" : ""}</div>
+                <div class="lib-bar"><div class="lib-bar-fill" style="width:${pct}%"></div></div>
+              </div>
+              <button class="icon-btn danger" data-lib-del="${b.id}" type="button" style="padding:6px 9px; font-size:12px;">Sil</button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // --- Dosya Yükleme İşleyicileri ---
+      function setProgress(pct, msg) {
+        el.loaderBar.style.display = "block";
+        el.loaderFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        el.importStatus.textContent = msg;
+      }
+      function hideProgressSoon() {
+        setTimeout(() => { el.loaderBar.style.display = "none"; }, 700);
+      }
+
+      async function handlePdfFile(file) {
+        if (!window.pdfjsLib) {
+          el.importStatus.textContent = "PDF.js yüklenemedi (çevrimdışı olabilirsin). Kitabı .txt/.fb2/.html/.md olarak yükleyebilir veya internete bağlanıp tekrar deneyebilirsin.";
+          return;
+        }
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+        setProgress(0, "PDF okunuyor...");
+        try {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          const totalPages = pdf.numPages;
+          const pageTexts = [];
+          for (let p = 1; p <= totalPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            let lastY = null;
+            let pageBuf = "";
+            for (const item of content.items) {
+              const str = item.str || "";
+              const y = item.transform ? item.transform[5] : null;
+              if (lastY !== null && y !== null) {
+                const dy = Math.abs(lastY - y);
+                if (dy > 16) pageBuf += "\n\n";
+                else if (dy > 6) pageBuf += "\n";
+                else if (str && !pageBuf.endsWith(" ") && !pageBuf.endsWith("\n")) pageBuf += " ";
+              }
+              pageBuf += str;
+              if (y !== null && str.trim()) lastY = y;
+            }
+            pageTexts.push(pageBuf);
+            const pct = Math.round((p / totalPages) * 100);
+            setProgress(pct, `PDF sayfa çıkarılıyor: ${p} / ${totalPages} (%${pct})`);
+            if (p % 10 === 0) await new Promise((r) => setTimeout(r, 0));
+          }
+          const parsed = tokenizeWithParagraphs(pageTexts.join("\n\n"));
+          await addBookToLibrary(file.name.replace(/\.pdf$/i, ""), parsed, "PDF", `PDF kitaplığa eklendi: ${parsed.words.length} kelime (${totalPages} sayfa).`);
+        } catch (err) {
+          console.error(err);
+          el.importStatus.textContent = "PDF okuma hatası: " + (err.message || err);
+        } finally {
+          hideProgressSoon();
+        }
+      }
+
+      async function handleEpubFile(file) {
+        if (!window.JSZip) {
+          el.importStatus.textContent = "JSZip yüklenemedi (çevrimdışı olabilirsin). EPUB açmak için internete bağlanıp sayfayı yenile veya .txt/.fb2 olarak yükle.";
+          return;
+        }
+        setProgress(5, "EPUB paketi açılıyor...");
+        try {
+          const buf = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          let opfPath = null;
+          const containerEntry = findZipFile(zip, "META-INF/container.xml");
+          if (containerEntry) {
+            const containerXml = await containerEntry.async("string");
+            const cDoc = new DOMParser().parseFromString(containerXml, "application/xml");
+            const rootfile = cDoc.querySelector("rootfile");
+            if (rootfile) opfPath = rootfile.getAttribute("full-path");
+          }
+          if (!opfPath) opfPath = Object.keys(zip.files).find((k) => /\.opf$/i.test(k)) || null;
+
+          let chapterPaths = [];
+          let bookTitle = file.name.replace(/\.epub$/i, "");
+
+          if (opfPath) {
+            const opfEntry = findZipFile(zip, opfPath);
+            if (opfEntry) {
+              const opfDir = opfPath.includes("/") ? opfPath.slice(0, opfPath.lastIndexOf("/")) : "";
+              const opfXml = await opfEntry.async("string");
+              const oDoc = new DOMParser().parseFromString(opfXml, "application/xml");
+              const titleNode = oDoc.getElementsByTagNameNS("*", "title")[0] || oDoc.querySelector("title");
+              if (titleNode && titleNode.textContent.trim()) bookTitle = titleNode.textContent.trim();
+
+              const manifest = new Map();
+              oDoc.querySelectorAll("manifest > item, item").forEach((item) => {
+                const id = item.getAttribute("id");
+                const href = item.getAttribute("href");
+                const mediaType = item.getAttribute("media-type") || "";
+                const props = item.getAttribute("properties") || "";
+                if (id && href) manifest.set(id, { href, mediaType, isNav: /\bnav\b/.test(props) });
+              });
+
+              oDoc.querySelectorAll("spine > itemref, itemref").forEach((ref) => {
+                const idref = ref.getAttribute("idref");
+                const meta = manifest.get(idref);
+                if (!meta || meta.isNav) return;
+                if (meta.mediaType && !/html|xml/i.test(meta.mediaType)) return;
+                const fullPath = resolveZipPath(opfDir, meta.href);
+                if (findZipFile(zip, fullPath)) chapterPaths.push(fullPath);
+              });
+            }
+          }
+
+          if (!chapterPaths.length) {
+            chapterPaths = Object.keys(zip.files)
+              .filter((k) => /\.(xhtml|html|htm)$/i.test(k) && !zip.files[k].dir && !/nav\.(xhtml|html)$/i.test(k))
+              .sort();
+          }
+
+          if (!chapterPaths.length) {
+            el.importStatus.textContent = "EPUB içinde okunabilir bölüm bulunamadı (DRM korumalı olabilir).";
+            return;
+          }
+
+          const chapters = [];
+          for (let i = 0; i < chapterPaths.length; i++) {
+            const entry = findZipFile(zip, chapterPaths[i]);
+            if (entry) {
+              const rawBytes = await entry.async("arraybuffer");
+              const extracted = extractTextFromHtmlString(decodeTextBuffer(rawBytes));
+              if (extracted) chapters.push(extracted);
+            }
+            const pct = Math.round(((i + 1) / chapterPaths.length) * 100);
+            setProgress(pct, `EPUB bölüm okunuyor: ${i + 1} / ${chapterPaths.length} (%${pct})`);
+            if (i % 5 === 0) await new Promise((r) => setTimeout(r, 0));
+          }
+          const parsed = tokenizeWithParagraphs(chapters.join("\n\n"));
+          await addBookToLibrary(bookTitle, parsed, "EPUB", `EPUB kitaplığa eklendi: ${parsed.words.length} kelime, ${chapters.length} bölüm.`);
+        } catch (err) {
+          console.error(err);
+          el.importStatus.textContent = "EPUB okuma hatası: " + (err.message || err);
+        } finally {
+          hideProgressSoon();
+        }
+      }
+
+      async function handleDocxFile(file) {
+        if (!window.JSZip) {
+          el.importStatus.textContent = "JSZip yüklenemedi (çevrimdışı olabilirsin). DOCX açmak için internete bağlanıp sayfayı yenile veya .txt/.html olarak kaydet.";
+          return;
+        }
+        setProgress(20, "DOCX okunuyor...");
+        try {
+          const buf = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          const docEntry = findZipFile(zip, "word/document.xml");
+          if (!docEntry) { el.importStatus.textContent = "DOCX içinde metin içeriği bulunamadı."; return; }
+          const xmlStr = await docEntry.async("string");
+          const xmlDoc = new DOMParser().parseFromString(xmlStr, "application/xml");
+          const paragraphs = [];
+          const pNodes = xmlDoc.getElementsByTagNameNS("*", "p");
+          for (let i = 0; i < pNodes.length; i++) {
+            const tNodes = pNodes[i].getElementsByTagNameNS("*", "t");
+            let line = "";
+            for (let j = 0; j < tNodes.length; j++) line += tNodes[j].textContent || "";
+            const trimmed = line.replace(/\s+/g, " ").trim();
+            if (trimmed) paragraphs.push(trimmed);
+          }
+          const parsed = tokenizeWithParagraphs(paragraphs.join("\n\n"));
+          await addBookToLibrary(file.name.replace(/\.docx$/i, ""), parsed, "DOCX");
+        } catch (err) {
+          console.error(err);
+          el.importStatus.textContent = "DOCX okuma hatası: " + (err.message || err);
+        } finally {
+          hideProgressSoon();
+        }
+      }
+
+      async function handleFb2File(file) {
+        setProgress(30, "FB2 okunuyor...");
+        try {
+          const buf = await file.arrayBuffer();
+          const xmlDoc = new DOMParser().parseFromString(decodeTextBuffer(buf), "application/xml");
+          const titleEl = xmlDoc.querySelector("book-title");
+          const bookTitle = (titleEl && titleEl.textContent.trim()) || file.name.replace(/\.fb2$/i, "");
+          const bodies = xmlDoc.querySelectorAll("body");
+          const blocks = [];
+          (bodies.length ? bodies : [xmlDoc]).forEach((body) => {
+            body.querySelectorAll("title p, p, v, subtitle").forEach((n) => {
+              const t = (n.textContent || "").replace(/\s+/g, " ").trim();
+              if (t) blocks.push(t);
+            });
+          });
+          const parsed = tokenizeWithParagraphs(blocks.join("\n\n"));
+          await addBookToLibrary(bookTitle, parsed, "FB2");
+        } catch (err) {
+          console.error(err);
+          el.importStatus.textContent = "FB2 okuma hatası: " + (err.message || err);
+        } finally {
+          hideProgressSoon();
+        }
+      }
+
+      function stripMarkdown(md) {
+        return String(md || "")
+          .replace(/```[\s\S]*?```/g, "\n")
+          .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+          .replace(/^#{1,6}\s+/gm, "")
+          .replace(/(\*\*|__|\*|_|~~|`)/g, "")
+          .replace(/^>\s?/gm, "")
+          .replace(/^[-*_]{3,}\s*$/gm, "\n");
+      }
+
+      function stripRtf(rtf) {
+        let out = String(rtf || "");
+        out = out.replace(/\\par[d]?/g, "\n\n").replace(/\\line/g, "\n").replace(/\\tab/g, " ");
+        out = out.replace(/\\u(-?\d+)\??/g, (_, code) => {
+          const n = parseInt(code, 10);
+          return String.fromCharCode(n < 0 ? n + 65536 : n);
+        });
+        out = out.replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => {
+          const b = parseInt(hex, 16);
+          try { return new TextDecoder("windows-1254").decode(new Uint8Array([b])); }
+          catch (_) { return String.fromCharCode(b); }
+        });
+        out = out.replace(/\{\\(fonttbl|colortbl|stylesheet|info|pict|object|header|footer)[\s\S]*?\}/gi, "");
+        out = out.replace(/\\[a-z]+-?\d* ?/gi, "");
+        out = out.replace(/[{}]/g, "");
+        return out;
+      }
+
+      async function handlePlainFormatFile(file, ext) {
+        try {
+          const buf = await file.arrayBuffer();
+          let text = decodeTextBuffer(buf);
+          if (ext === "html" || ext === "htm") text = extractTextFromHtmlString(text);
+          else if (ext === "md" || ext === "markdown") text = stripMarkdown(text);
+          else if (ext === "rtf") text = stripRtf(text);
+          const parsed = tokenizeWithParagraphs(text);
+          await addBookToLibrary(file.name.replace(/\.(txt|html|htm|md|markdown|rtf)$/i, ""), parsed, ext.toUpperCase());
+        } catch (err) {
+          el.importStatus.textContent = "Dosya okuma hatası: " + (err.message || err);
+        }
+      }
+
+      // --- Sesli Okuma Motoru (Cihaz Sesleri + ElevenLabs AI + OpenAI TTS) ---
+      const ttsSupported = typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+
+      function scoreVoice(v) {
+        const lang = (v.lang || "").toLowerCase();
+        const name = (v.name || "").toLowerCase();
+        let score = 0;
+        if (lang.startsWith("tr")) score += 1000;
+        if (/natural|neural|online|premium|enhanced|geliştirilmiş|yüksek|siri/i.test(name)) score += 300;
+        if (/emel|ahmet|yelda|cem|tolga|filiz/i.test(name)) score += 90;
+        if (v.localService) score += 15;
+        return score;
+      }
+
+      function populateVoices() {
+        if (!ttsSupported) {
+          el.voiceSelect.innerHTML = `<option value="">Bu tarayıcı cihaz sesini desteklemiyor</option>`;
+          el.voiceCountLabel.textContent = "Desteklenmiyor";
+          return;
+        }
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) {
+          el.voiceSelect.innerHTML = `<option value="">Varsayılan cihaz sesi (Yenile'ye dokun)</option>`;
+          el.voiceCountLabel.textContent = "0 ses bulundu";
+          return;
+        }
+        state.availableVoices = [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+
+        const trPremium = state.availableVoices.filter((v) =>
+          (v.lang || "").toLowerCase().startsWith("tr") && /natural|neural|online|premium|enhanced|geliştirilmiş|siri/i.test(v.name || "")
+        );
+        const trStandard = state.availableVoices.filter((v) =>
+          (v.lang || "").toLowerCase().startsWith("tr") && !trPremium.includes(v)
+        );
+        const otherNatural = state.availableVoices.filter((v) =>
+          !(v.lang || "").toLowerCase().startsWith("tr") && /natural|neural|online|premium|enhanced|siri/i.test(v.name || "")
+        );
+        const otherStandard = state.availableVoices.filter((v) =>
+          !(v.lang || "").toLowerCase().startsWith("tr") && !otherNatural.includes(v)
+        );
+
+        const optHtml = (v, badge) =>
+          `<option value="${escapeHtml(v.voiceURI)}">${badge}${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`;
+
+        let html = "";
+        if (trPremium.length) html += `<optgroup label="Türkçe — Doğal / Premium">${trPremium.map((v) => optHtml(v, "★ ")).join("")}</optgroup>`;
+        if (trStandard.length) html += `<optgroup label="Türkçe — Standart">${trStandard.map((v) => optHtml(v, "")).join("")}</optgroup>`;
+        if (otherNatural.length) html += `<optgroup label="Diğer Diller — Doğal / Premium">${otherNatural.map((v) => optHtml(v, "★ ")).join("")}</optgroup>`;
+        if (otherStandard.length) html += `<optgroup label="Diğer Diller — Tüm Sesler">${otherStandard.map((v) => optHtml(v, "")).join("")}</optgroup>`;
+        el.voiceSelect.innerHTML = html;
+        el.voiceCountLabel.textContent = `${state.availableVoices.length} ses (${trPremium.length + trStandard.length} Türkçe)`;
+
+        const savedExists = state.ttsVoiceURI && state.availableVoices.some((v) => v.voiceURI === state.ttsVoiceURI);
+        if (savedExists) el.voiceSelect.value = state.ttsVoiceURI;
+        else if (trPremium.length) { state.ttsVoiceURI = trPremium[0].voiceURI; el.voiceSelect.value = state.ttsVoiceURI; }
+        else if (trStandard.length) { state.ttsVoiceURI = trStandard[0].voiceURI; el.voiceSelect.value = state.ttsVoiceURI; }
+        else if (state.availableVoices.length) { state.ttsVoiceURI = state.availableVoices[0].voiceURI; el.voiceSelect.value = state.ttsVoiceURI; }
+      }
+
+      function getSelectedVoice() {
+        if (!state.availableVoices.length) return null;
+        return state.availableVoices.find((v) => v.voiceURI === state.ttsVoiceURI)
+          || state.availableVoices.find((v) => (v.lang || "").toLowerCase().startsWith("tr"))
+          || state.availableVoices[0];
+      }
+
+      async function loadAccountElevenVoices() {
+        const key = el.elevenKeyInput.value.trim();
+        if (!key) { el.ttsStatusNote.textContent = "Önce ElevenLabs API anahtarını gir."; return; }
+        state.elevenKey = key;
+        scheduleStateSave();
+        el.ttsStatusNote.textContent = "ElevenLabs hesabındaki sesler getiriliyor...";
+        try {
+          const res = await fetch("https://api.elevenlabs.io/v1/voices", {
+            headers: { "xi-api-key": key }
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const voices = Array.isArray(data.voices) ? data.voices : [];
+          if (!voices.length) throw new Error("Hesapta ses bulunamadı.");
+          el.elevenVoiceSelect.innerHTML = voices.map((v) =>
+            `<option value="${escapeHtml(v.voice_id)}">${escapeHtml(v.name)}${v.category ? " — " + escapeHtml(v.category) : ""}</option>`
+          ).join("");
+          state.elevenVoiceId = voices[0].voice_id;
+          el.elevenVoiceSelect.value = state.elevenVoiceId;
+          el.ttsStatusNote.textContent = `${voices.length} ElevenLabs sesi yüklendi.`;
+          scheduleStateSave();
+        } catch (err) {
+          el.ttsStatusNote.textContent = "Sesler alınamadı: " + (err.message || err);
+        }
+      }
+
+      function findNextSentenceBounds(startIdx) {
+        const total = state.words.length;
+        const pInfo = findParagraphForIndex(startIdx);
+        const maxEnd = Math.min(total, pInfo.end, startIdx + 38);
+        let end = maxEnd;
+        let isParaEnd = false;
+        for (let i = startIdx; i < maxEnd; i++) {
+          if (/[.!?…]["”'’)]*$/.test(state.words[i])) {
+            end = i + 1;
+            isParaEnd = end >= pInfo.end;
+            break;
+          }
+        }
+        if (end >= pInfo.end) isParaEnd = true;
+        return { start: startIdx, end, isParaEnd };
+      }
+
+      function updateTtsButtonsUI() {
+        el.ttsQuickBtn.textContent = state.ttsSpeaking ? "Sus" : "Dinle";
+        el.ttsQuickBtn.classList.toggle("active-tts", state.ttsSpeaking);
+        el.ttsToggleModalBtn.textContent = state.ttsSpeaking ? "Sesli Okumayı Durdur" : "Sesli Okumayı Başlat";
+      }
+
+      function cleanupTtsAudio() {
+        if (state.ttsAudio) {
+          try { state.ttsAudio.pause(); state.ttsAudio.src = ""; } catch (_) {}
+          state.ttsAudio = null;
+        }
+        if (state.ttsAudioUrl) {
+          try { URL.revokeObjectURL(state.ttsAudioUrl); } catch (_) {}
+          state.ttsAudioUrl = null;
+        }
+      }
+
+      function stopTts() {
+        state.ttsSpeaking = false;
+        clearTimeout(state.ttsTimer);
+        if (ttsSupported) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        cleanupTtsAudio();
+        state.ttsUtterance = null;
+        updateTtsButtonsUI();
+        if (!state.playing) releaseWakeLock();
+        if (state.words.length) renderCurrent();
+      }
+
+      async function speakCloudAudio(text, isTest, onDone, onError) {
+        try {
+          let res;
+          if (state.ttsProvider === "elevenlabs") {
+            const key = state.elevenKey.trim();
+            if (!key) throw new Error("ElevenLabs API anahtarı girilmedi.");
+            res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(state.elevenVoiceId)}`, {
+              method: "POST",
+              headers: {
+                "xi-api-key": key,
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg"
+              },
+              body: JSON.stringify({
+                text,
+                model_id: "eleven_multilingual_v2",
+                voice_settings: { stability: 0.45, similarity_boost: 0.80, style: 0.25, use_speaker_boost: true }
+              })
+            });
+          } else {
+            const key = state.openaiKey.trim();
+            if (!key) throw new Error("OpenAI API anahtarı girilmedi.");
+            res = await fetch("https://api.openai.com/v1/audio/speech", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${key}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                model: "tts-1",
+                input: text,
+                voice: state.openaiVoice,
+                speed: Math.max(0.25, Math.min(4.0, state.ttsRate))
+              })
+            });
+          }
+          if (!res.ok) throw new Error(`API hatası (HTTP ${res.status})`);
+          const blob = await res.blob();
+          cleanupTtsAudio();
+          state.ttsAudioUrl = URL.createObjectURL(blob);
+          const audio = new Audio(state.ttsAudioUrl);
+          if (state.ttsProvider === "elevenlabs") audio.playbackRate = state.ttsRate;
+          state.ttsAudio = audio;
+          audio.onended = () => { cleanupTtsAudio(); if (onDone) onDone(); };
+          audio.onerror = () => { cleanupTtsAudio(); if (onError) onError(new Error("Ses dosyası oynatılamadı.")); };
+          await audio.play();
+        } catch (err) {
+          cleanupTtsAudio();
+          if (onError) onError(err);
+        }
+      }
+
+      function speakNextSentence() {
+        if (!state.ttsSpeaking || !state.words.length) return;
+        if (state.index >= state.words.length) {
+          stopTts();
+          flashPill("Kitap sesli okundu!");
+          return;
+        }
+
+        const bounds = findNextSentenceBounds(state.index);
+        const sentenceText = state.words.slice(bounds.start, bounds.end).join(" ").trim();
+        if (!sentenceText) { state.index = bounds.end; speakNextSentence(); return; }
+
+        renderCurrent();
+        const providerTag = state.ttsProvider === "elevenlabs" ? "ElevenLabs" : state.ttsProvider === "openai" ? "OpenAI" : "Sesli";
+        el.statusPill.textContent = `${providerTag} • ${state.ttsRate.toFixed(2)}×`;
+
+        const advanceAfterSentence = () => {
+          if (!state.ttsSpeaking) return;
+          state.index = bounds.end;
+          scheduleStateSave();
+          if (state.index >= state.words.length) {
+            stopTts();
+            flashPill("Kitap bitti!");
+            return;
+          }
+          let pauseMs = 0;
+          if (state.ttsNaturalPause) {
+            pauseMs = bounds.isParaEnd ? Math.round(state.ttsPauseMs * 1.6) : state.ttsPauseMs;
+          }
+          state.ttsTimer = setTimeout(speakNextSentence, Math.max(40, pauseMs));
+        };
+
+        if (state.ttsProvider === "elevenlabs" || state.ttsProvider === "openai") {
+          speakCloudAudio(
+            sentenceText,
+            false,
+            advanceAfterSentence,
+            (err) => {
+              stopTts();
+              el.ttsStatusNote.textContent = "Sesli okuma hatası: " + (err.message || err);
+              flashPill("Ses hatası — Ses menüsüne bak");
+            }
+          );
+          return;
+        }
+
+        if (!ttsSupported) {
+          stopTts();
+          flashPill("Tarayıcı cihaz sesini desteklemiyor");
+          return;
+        }
+
+        const utter = new SpeechSynthesisUtterance(sentenceText);
+        const voice = getSelectedVoice();
+        if (voice) { utter.voice = voice; utter.lang = voice.lang || "tr-TR"; }
+        else utter.lang = "tr-TR";
+        utter.rate = state.ttsRate;
+        utter.pitch = state.ttsPitch;
+
+        utter.onboundary = (e) => {
+          if (!state.ttsSpeaking || e.name !== "word") return;
+          const upTo = sentenceText.slice(0, e.charIndex).trim();
+          const offsetWords = upTo ? upTo.split(/\s+/).length : 0;
+          const newIdx = Math.min(bounds.end - 1, bounds.start + offsetWords);
+          if (newIdx !== state.index) {
+            state.index = newIdx;
+            renderCurrent();
+            scheduleStateSave();
+          }
+        };
+
+        utter.onend = advanceAfterSentence;
+        utter.onerror = (e) => {
+          if (e.error === "canceled" || e.error === "interrupted") return;
+          stopTts();
+          el.ttsStatusNote.textContent = "Sesli okuma hatası: " + (e.error || "bilinmeyen hata");
+        };
+
+        state.ttsUtterance = utter;
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          stopTts();
+          el.ttsStatusNote.textContent = "Ses başlatılamadı: " + (err.message || err);
+        }
+      }
+
+      function startTts() {
+        if (!state.words.length) { openModal("libraryModal"); return; }
+        if (state.playing) pause();
+        state.ttsSpeaking = true;
+        updateTtsButtonsUI();
+        requestWakeLock();
+        speakNextSentence();
+      }
+
+      function toggleTts() {
+        if (state.ttsSpeaking) stopTts();
+        else startTts();
+      }
+
+      // --- Çoklu Paragraf Çizim Motoru (O(1) Akıcı Geçiş + Sabit Satır Hizalaması) ---
+      function renderParagraphView(pInfo) {
+        const totalP = state.paraStarts.length;
+        el.paraView.className = `para-view mode-${state.mode}`;
+        el.paraCard.style.fontSize = `${state.paraFontSize}px`;
+        el.paraLabel.textContent = `Paragraf ${pInfo.pIdx + 1} / ${totalP}`;
+
+        const needRebuild =
+          state.renderedMode !== state.mode ||
+          state.renderedWindowStartP === -1 ||
+          (pInfo.pIdx < state.renderedWindowStartP + 1 && state.renderedWindowStartP > 0) ||
+          (pInfo.pIdx > state.renderedWindowEndP - 2 && state.renderedWindowEndP < totalP - 1) ||
+          pInfo.pIdx < state.renderedWindowStartP ||
+          pInfo.pIdx > state.renderedWindowEndP;
+
+        if (needRebuild) {
+          const prevEl = state.wordEls.get(state.index);
+          const prevScreenY = prevEl ? prevEl.getBoundingClientRect().top : null;
+
+          const winStart = Math.max(0, pInfo.pIdx - 6);
+          const winEnd = Math.min(totalP - 1, pInfo.pIdx + 14);
+          state.renderedWindowStartP = winStart;
+          state.renderedWindowEndP = winEnd;
+          state.renderedMode = state.mode;
+
+          let html = "";
+          for (let p = winStart; p <= winEnd; p++) {
+            const s = state.paraStarts[p];
+            const e = p + 1 < totalP ? state.paraStarts[p + 1] : state.words.length;
+            let inner = "";
+            for (let i = s; i < e; i++) {
+              const content = state.mode === "bionic"
+                ? toBionicWord(state.words[i])
+                : escapeHtml(state.words[i]);
+              inner += `<span class="pw" data-idx="${i}">${content}</span> `;
+            }
+            html += `<p class="p-block" data-pidx="${p}">${inner}</p>`;
+          }
+          el.paraCard.innerHTML = html;
+
+          state.wordEls.clear();
+          state.prevHighlightedIdx = [];
+          const allSpans = el.paraCard.querySelectorAll(".pw");
+          for (let s = 0; s < allSpans.length; s++) {
+            const sp = allSpans[s];
+            const idx = Number(sp.dataset.idx);
+            state.wordEls.set(idx, sp);
+            if (idx < state.index) sp.classList.add("read");
+          }
+
+          if (prevScreenY !== null) {
+            const newEl = state.wordEls.get(state.index);
+            if (newEl) {
+              const newScreenY = newEl.getBoundingClientRect().top;
+              const diff = newScreenY - prevScreenY;
+              if (Math.abs(diff) > 0.5) {
+                el.paraView.scrollTop = Math.max(0, el.paraView.scrollTop + diff);
+              }
+            }
+          }
+          state.lastActiveTop = -1;
+          state.lastActiveIdx = state.index;
+        }
+
+        const activeStart = state.index;
+        const activeEnd = Math.min(state.words.length - 1, state.index + state.chunkSize - 1);
+
+        // Önceki aktif/yakın kelimeleri temizle (tüm DOM'u taramak yerine O(1))
+        for (let k = 0; k < state.prevHighlightedIdx.length; k++) {
+          const oldIdx = state.prevHighlightedIdx[k];
+          const oldEl = state.wordEls.get(oldIdx);
+          if (!oldEl) continue;
+          oldEl.classList.remove("active", "near");
+          if (oldIdx < activeStart) oldEl.classList.add("read");
+          else oldEl.classList.remove("read");
+        }
+
+        // Eğer kullanıcı atlama yaptıysa arada kalan kelimelerin 'read' durumunu hızlıca güncelle
+        if (state.lastActiveIdx !== -1 && Math.abs(activeStart - state.lastActiveIdx) > 3 && !needRebuild) {
+          const lo = Math.min(activeStart, state.lastActiveIdx);
+          const hi = Math.max(activeEnd, state.lastActiveIdx);
+          for (let i = lo; i <= hi; i++) {
+            const sp = state.wordEls.get(i);
+            if (!sp) continue;
+            if (i < activeStart) sp.classList.add("read");
+            else sp.classList.remove("read");
+          }
+        }
+
+        const newHighlighted = [];
+        const nearStart = Math.max(0, activeStart - 2);
+        const nearEnd = activeEnd + 2;
+        for (let i = nearStart; i <= nearEnd; i++) {
+          const sp = state.wordEls.get(i);
+          if (!sp) continue;
+          if (i >= activeStart && i <= activeEnd) {
+            sp.classList.remove("read", "near");
+            sp.classList.add("active");
+          } else if (i < activeStart) {
+            sp.classList.remove("active");
+            sp.classList.add("read", "near");
+          } else {
+            sp.classList.remove("active", "read");
+            sp.classList.add("near");
+          }
+          newHighlighted.push(i);
+        }
+        state.prevHighlightedIdx = newHighlighted;
+        state.lastActiveIdx = activeStart;
+
+        const activeEl = state.wordEls.get(activeStart);
+        if (activeEl) {
+          const curTop = activeEl.offsetTop;
+          const fixedAnchorY = getFixedAnchorY();
+          const tRect = activeEl.getBoundingClientRect();
+          const drift = Math.abs((tRect.top + tRect.height * 0.5) - fixedAnchorY);
+          const lineChanged = Math.abs(curTop - state.lastActiveTop) > 4;
+
+          if (needRebuild || lineChanged || drift > 3) {
+            const shouldSmooth = !needRebuild && (state.playing || state.ttsSpeaking) && lineChanged;
+            lockActiveWordToFixedRow(activeEl, shouldSmooth);
+            state.lastActiveTop = curTop;
+          }
+        }
+      }
+
+      function renderCurrent() {
+        const total = state.words.length;
+        if (!total) {
+          el.emptyState.style.display = "block";
+          el.focusFrame.style.display = "none";
+          el.paraView.style.display = "none";
+          el.fixedLineGuide.style.display = "none";
+          el.paraMetaFixed.style.display = "none";
+          el.fadeTop.style.display = "none";
+          el.fadeBottom.style.display = "none";
+          el.tapZones.style.display = "none";
+          el.statusPill.style.display = "none";
+          el.bookTitle.textContent = "Hızlı Okuyucu v5.2";
+          el.bookStats.textContent = "Kitaplık boş";
+          el.progressBar.style.width = "0%";
+          return;
+        }
+
+        el.emptyState.style.display = "none";
+        el.statusPill.style.display = "block";
+        state.index = Math.max(0, Math.min(state.index, total - 1));
+
+        if (state.mode === "rsvp") {
+          cancelScrollAnim();
+          el.paraView.style.display = "none";
+          el.fixedLineGuide.style.display = "none";
+          el.paraMetaFixed.style.display = "none";
+          el.fadeTop.style.display = "none";
+          el.fadeBottom.style.display = "none";
+          el.focusFrame.style.display = "flex";
+          el.tapZones.style.display = "flex";
+          el.wordDisplay.style.fontSize = `${state.fontSize}px`;
+
+          if (state.chunkSize === 1) {
+            const word = state.words[state.index] || "";
+            const orpIdx = getOrpIndex(word);
+            const left = escapeHtml(word.slice(0, orpIdx));
+            const pivot = escapeHtml(word.charAt(orpIdx));
+            const right = escapeHtml(word.slice(orpIdx + 1));
+            el.wordDisplay.innerHTML =
+              `<span class="orp-container"><span class="orp-left">${left}</span><span class="orp-pivot">${pivot}</span><span class="orp-right">${right}</span></span>`;
+          } else {
+            const slice = state.words.slice(state.index, state.index + state.chunkSize).join(" ");
+            el.wordDisplay.innerHTML = `<span class="chunk-text">${escapeHtml(slice)}</span>`;
+          }
+        } else {
+          el.focusFrame.style.display = "none";
+          el.tapZones.style.display = "none";
+          el.paraView.style.display = "flex";
+          el.paraMetaFixed.style.display = "flex";
+          el.fadeTop.style.display = "block";
+          el.fadeBottom.style.display = "block";
+          el.fixedLineGuide.style.display = state.showLineGuide ? "block" : "none";
+          el.fixedLineGuide.style.fontSize = `${state.paraFontSize}px`;
+          const pInfo = findParagraphForIndex(state.index);
+          renderParagraphView(pInfo);
+        }
+
+        const pct = ((state.index + 1) / total) * 100;
+        el.progressBar.style.width = `${pct.toFixed(2)}%`;
+
+        const wordsLeft = total - (state.index + 1);
+        const minsLeft = Math.ceil(wordsLeft / Math.max(100, state.wpm));
+        el.bookTitle.textContent = state.title;
+        el.bookStats.textContent = `${state.index + 1} / ${total} kelime • %${pct.toFixed(1)} • ~${minsLeft} dk kaldı`;
+        if (state.ttsSpeaking) {
+          const pName = state.ttsProvider === "elevenlabs" ? "ElevenLabs" : state.ttsProvider === "openai" ? "OpenAI" : "Sesli okunuyor";
+          el.statusPill.textContent = `${pName} • ${state.ttsRate.toFixed(2)}×`;
+        } else {
+          el.statusPill.textContent = state.playing
+            ? `Okunuyor • ${state.wpm} WPM`
+            : `Duraklatıldı • %${pct.toFixed(1)}`;
+        }
+      }
+
+      // --- Hızlı Okuma Zamanlayıcı ---
+      function computeDelay(wordsShown) {
+        let effectiveWpm = state.wpm;
+        if (state.warmup && state.warmupCount < 12) {
+          effectiveWpm = effectiveWpm * (0.65 + (0.35 * (state.warmupCount / 12)));
+        }
+        let base = (60000 / effectiveWpm) * state.chunkSize;
+        const lastWord = wordsShown[wordsShown.length - 1] || "";
+        if (state.smartPause) {
+          if (/[.!?…]["”'’)]*$/.test(lastWord)) base *= 2.15;
+          else if (/[,;:—–]["”'’)]*$/.test(lastWord)) base *= 1.45;
+        }
+        if (state.longWordSlow) {
+          const avgLen = wordsShown.join("").length / Math.max(1, wordsShown.length);
+          if (avgLen >= 9) base *= 1.2;
+          else if (avgLen >= 7) base *= 1.08;
+        }
+        return Math.max(55, Math.round(base));
+      }
+
+      function tick() {
+        if (!state.playing || !state.words.length) return;
+        const slice = state.words.slice(state.index, state.index + state.chunkSize);
+        const nextIdx = state.index + state.chunkSize;
+        renderCurrent();
+        if (nextIdx >= state.words.length) {
+          pause();
+          el.statusPill.textContent = "Kitap bitti!";
+          return;
+        }
+        const delay = computeDelay(slice);
+        state.timer = setTimeout(() => {
+          state.index = nextIdx;
+          state.warmupCount++;
+          scheduleStateSave();
+          tick();
+        }, delay);
+      }
+
+      function play() {
+        if (!state.words.length) return;
+        if (state.ttsSpeaking) stopTts();
+        if (state.index >= state.words.length - 1) state.index = 0;
+        state.playing = true;
+        state.warmupCount = 0;
+        el.playBtn.textContent = "Duraklat";
+        requestWakeLock();
+        clearTimeout(state.timer);
+        tick();
+      }
+
+      function pause() {
+        state.playing = false;
+        clearTimeout(state.timer);
+        if (!state.ttsSpeaking) releaseWakeLock();
+        el.playBtn.textContent = "Oynat";
+        renderCurrent();
+        persistStateNow();
+      }
+
+      function togglePlay() {
+        if (state.playing) pause();
+        else play();
+      }
+
+      function step(delta) {
+        if (!state.words.length) return;
+        const wasTts = state.ttsSpeaking;
+        if (wasTts) stopTts();
+        state.index = Math.max(0, Math.min(state.words.length - 1, state.index + delta));
+        state.lastActiveTop = -1;
+        renderCurrent();
+        scheduleStateSave();
+        if (wasTts) startTts();
+      }
+
+      function jumpToPercent(rawPct) {
+        if (!state.words.length) return false;
+        const normalized = String(rawPct ?? "").trim().replace(",", ".").replace("%", "");
+        if (normalized === "") return false;
+        const num = Number(normalized);
+        if (!Number.isFinite(num)) return false;
+        stopTts();
+        const pct = Math.max(0, Math.min(100, num));
+        state.index = Math.floor((pct / 100) * (state.words.length - 1));
+        invalidateParaWindow();
+        el.jumpPercent.blur();
+        el.jumpPercent.value = "";
+        renderCurrent();
+        persistStateNow();
+        closeModal("libraryModal");
+        return true;
+      }
+
+      // --- Yer İmleri ---
+      function addBookmark() {
+        if (!state.words.length) return;
+        const snippet = state.words.slice(state.index, state.index + 8).join(" ");
+        const pct = (((state.index + 1) / state.words.length) * 100).toFixed(1);
+        state.bookmarks.unshift({
+          index: state.index,
+          snippet,
+          pct,
+          ts: new Date().toLocaleString("tr-TR")
+        });
+        persistStateNow();
+        renderBookmarks();
+        flashPill(`Yer imi eklendi (%${pct})`);
+      }
+
+      function renderBookmarks() {
+        if (!state.bookmarks.length) {
+          el.bookmarksList.innerHTML = `<div class="help-note" style="margin:0;">Bu kitapta henüz yer imi yok.</div>`;
+          return;
+        }
+        el.bookmarksList.innerHTML = state.bookmarks.map((bm, i) => `
+          <div class="bookmark-item">
+            <div class="bm-meta" data-bm-idx="${bm.index}">
+              <div class="bm-snippet">${escapeHtml(bm.snippet)}...</div>
+              <div class="bm-sub">%${bm.pct} • Kelime ${bm.index + 1} • ${bm.ts}</div>
+            </div>
+            <button class="icon-btn" data-del-bm="${i}" type="button">Sil</button>
+          </div>
+        `).join("");
+      }
+
+      function renderContext() {
+        if (!state.words.length) {
+          el.contextBox.innerHTML = `<div class="help-note">Önce kitaplığa bir kitap eklemelisin.</div>`;
+          return;
+        }
+        const start = Math.max(0, state.index - 65);
+        const end = Math.min(state.words.length, state.index + 85);
+        let html = "";
+        for (let i = start; i < end; i++) {
+          const cls = i === state.index ? "ctx-word current" : "ctx-word";
+          html += `<span class="${cls}" data-word-idx="${i}">${escapeHtml(state.words[i])}</span> `;
+        }
+        el.contextBox.innerHTML = html;
+        const cur = el.contextBox.querySelector(".current");
+        if (cur) requestAnimationFrame(() => cur.scrollIntoView({ block: "center" }));
+      }
+
+      function flashPill(msg) {
+        el.statusPill.style.display = "block";
+        el.statusPill.textContent = msg;
+        setTimeout(() => { if (state.words.length) renderCurrent(); }, 1200);
+      }
+
+      function flashZone(zoneEl) {
+        zoneEl.classList.add("flash");
+        setTimeout(() => zoneEl.classList.remove("flash"), 250);
+      }
+
+      function openModal(id) {
+        if (state.playing) pause();
+        if (id === "contextModal") renderContext();
+        if (id === "libraryModal") { renderLibrary(); renderBookmarks(); }
+        if (id === "ttsModal") { applyTtsProviderUI(); populateVoices(); }
+        document.getElementById(id).classList.add("open");
+      }
+
+      function closeModal(id) {
+        if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) {
+          document.activeElement.blur();
+        }
+        document.getElementById(id).classList.remove("open");
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        invalidateParaWindow();
+        document.querySelectorAll("#modeStrip .mode-chip").forEach((b) =>
+          b.classList.toggle("active", b.dataset.mode === mode)
+        );
+        renderCurrent();
+        scheduleStateSave();
+      }
+
+      // --- Olay Dinleyicileri ---
+      document.getElementById("openLibraryBtn").addEventListener("click", () => openModal("libraryModal"));
+      document.getElementById("emptyLoadBtn").addEventListener("click", () => openModal("libraryModal"));
+      document.getElementById("openTtsBtn").addEventListener("click", () => openModal("ttsModal"));
+      document.getElementById("openContextBtn").addEventListener("click", () => openModal("contextModal"));
+      document.getElementById("openSettingsBtn").addEventListener("click", () => openModal("settingsModal"));
+
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+        bd.addEventListener("click", (e) => { if (e.target === bd) closeModal(bd.id); });
+      });
+
+      el.modeStrip.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-mode]");
+        if (chip) setMode(chip.dataset.mode);
+      });
+
+      el.libraryList.addEventListener("click", (e) => {
+        const openEl = e.target.closest("[data-lib-open]");
+        const delEl = e.target.closest("[data-lib-del]");
+        if (delEl) deleteBookFromLibrary(delEl.dataset.libDel);
+        else if (openEl) switchBook(openEl.dataset.libOpen);
+      });
+
+      // Kaydırma sırasında yanlışlıkla kelimeye atlamayı engelle
+      let touchStartY = 0;
+      let isScrolling = false;
+      el.paraView.addEventListener("touchstart", (e) => {
+        cancelScrollAnim();
+        touchStartY = e.touches[0].clientY;
+        isScrolling = false;
+      }, { passive: true });
+      el.paraView.addEventListener("touchmove", (e) => {
+        if (Math.abs(e.touches[0].clientY - touchStartY) > 10) isScrolling = true;
+      }, { passive: true });
+
+      el.paraView.addEventListener("click", (e) => {
+        if (isScrolling) { isScrolling = false; return; }
+        const wordEl = e.target.closest(".pw");
+        if (wordEl) {
+          const wasTts = state.ttsSpeaking;
+          if (wasTts) stopTts();
+          state.index = Number(wordEl.dataset.idx);
+          state.lastActiveTop = -1;
+          renderCurrent();
+          scheduleStateSave();
+          if (wasTts) startTts();
+        } else {
+          if (state.ttsSpeaking) stopTts();
+          else togglePlay();
+        }
+      });
+
+      el.playBtn.addEventListener("click", togglePlay);
+      el.ttsQuickBtn.addEventListener("click", toggleTts);
+      el.ttsToggleModalBtn.addEventListener("click", () => {
+        if (state.ttsSpeaking) stopTts();
+        else { closeModal("ttsModal"); startTts(); }
+      });
+
+      document.getElementById("ttsProviderGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-provider]");
+        if (!btn) return;
+        stopTts();
+        state.ttsProvider = btn.dataset.provider;
+        applyTtsProviderUI();
+        scheduleStateSave();
+      });
+
+      el.refreshVoicesBtn.addEventListener("click", populateVoices);
+      el.voiceSelect.addEventListener("change", () => { state.ttsVoiceURI = el.voiceSelect.value; scheduleStateSave(); });
+      el.elevenKeyInput.addEventListener("input", () => { state.elevenKey = el.elevenKeyInput.value.trim(); scheduleStateSave(); });
+      el.elevenVoiceSelect.addEventListener("change", () => { state.elevenVoiceId = el.elevenVoiceSelect.value; scheduleStateSave(); });
+      el.loadElevenVoicesBtn.addEventListener("click", loadAccountElevenVoices);
+      el.openaiKeyInput.addEventListener("input", () => { state.openaiKey = el.openaiKeyInput.value.trim(); scheduleStateSave(); });
+      el.openaiVoiceSelect.addEventListener("change", () => { state.openaiVoice = el.openaiVoiceSelect.value; scheduleStateSave(); });
+
+      document.getElementById("voicePresetGroup").addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-preset]");
+        if (!chip) return;
+        const p = VOICE_PRESETS[chip.dataset.preset];
+        if (!p) return;
+        state.ttsPreset = chip.dataset.preset;
+        state.ttsRate = p.rate;
+        state.ttsPitch = p.pitch;
+        state.ttsPauseMs = p.pauseMs;
+        state.ttsNaturalPause = p.naturalPause;
+        el.ttsRateSlider.value = p.rate;
+        el.ttsRateLabel.textContent = `${p.rate.toFixed(2)}×`;
+        el.ttsPitchSlider.value = p.pitch;
+        el.ttsPitchLabel.textContent = p.pitch.toFixed(2);
+        el.ttsPauseSlider.value = p.pauseMs;
+        el.ttsPauseLabel.textContent = `${p.pauseMs}ms`;
+        el.ttsNaturalPauseToggle.checked = p.naturalPause;
+        document.querySelectorAll("#voicePresetGroup .preset-chip").forEach((c) =>
+          c.classList.toggle("active", c === chip)
+        );
+        scheduleStateSave();
+      });
+
+      el.ttsTestBtn.addEventListener("click", () => {
+        const sample = "Merhaba, bu seçili ses profilinin deneme okumasıdır. Satırlar akarken odak hep aynı yerde kalır.";
+        if (state.ttsProvider === "elevenlabs" || state.ttsProvider === "openai") {
+          el.ttsStatusNote.textContent = "Deneme sesi hazırlanıyor...";
+          speakCloudAudio(
+            sample,
+            true,
+            () => { el.ttsStatusNote.textContent = "Deneme tamamlandı."; },
+            (err) => { el.ttsStatusNote.textContent = "Hata: " + (err.message || err); }
+          );
+          return;
+        }
+        if (!ttsSupported) return;
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+        const u = new SpeechSynthesisUtterance(sample);
+        const v = getSelectedVoice();
+        if (v) { u.voice = v; u.lang = v.lang || "tr-TR"; }
+        else u.lang = "tr-TR";
+        u.rate = state.ttsRate;
+        u.pitch = state.ttsPitch;
+        window.speechSynthesis.speak(u);
+      });
+
+      el.ttsRateSlider.addEventListener("input", () => {
+        state.ttsRate = Number(el.ttsRateSlider.value);
+        el.ttsRateLabel.textContent = `${state.ttsRate.toFixed(2)}×`;
+        scheduleStateSave();
+      });
+      el.ttsPitchSlider.addEventListener("input", () => {
+        state.ttsPitch = Number(el.ttsPitchSlider.value);
+        el.ttsPitchLabel.textContent = state.ttsPitch.toFixed(2);
+        scheduleStateSave();
+      });
+      el.ttsPauseSlider.addEventListener("input", () => {
+        state.ttsPauseMs = Number(el.ttsPauseSlider.value);
+        el.ttsPauseLabel.textContent = `${state.ttsPauseMs}ms`;
+        scheduleStateSave();
+      });
+      el.ttsNaturalPauseToggle.addEventListener("change", () => {
+        state.ttsNaturalPause = el.ttsNaturalPauseToggle.checked;
+        scheduleStateSave();
+      });
+
+      el.backBtn.addEventListener("click", () => step(-15));
+      el.fwdBtn.addEventListener("click", () => step(15));
+      el.backParaBtn.addEventListener("click", () => step(-100));
+      el.fwdParaBtn.addEventListener("click", () => step(100));
+      el.bookmarkBtn.addEventListener("click", addBookmark);
+
+      const tapLeft = document.getElementById("tapLeft");
+      const tapCenter = document.getElementById("tapCenter");
+      const tapRight = document.getElementById("tapRight");
+      tapLeft.addEventListener("click", () => { step(-15); flashZone(tapLeft); });
+      tapCenter.addEventListener("click", () => { togglePlay(); flashZone(tapCenter); });
+      tapRight.addEventListener("click", () => { step(15); flashZone(tapRight); });
+
+      el.wpmSlider.addEventListener("input", () => {
+        state.wpm = Number(el.wpmSlider.value);
+        el.wpmBadge.textContent = `${state.wpm} WPM`;
+        renderCurrent();
+        scheduleStateSave();
+      });
+
+      // İlerleme çubuğunu tıklayarak / sürükleyerek sarma
+      let isScrubbing = false;
+      function scrubToClientX(clientX) {
+        if (!state.words.length) return;
+        const rect = el.progressWrap.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        state.index = Math.floor(ratio * (state.words.length - 1));
+        invalidateParaWindow();
+        renderCurrent();
+      }
+      el.progressWrap.addEventListener("pointerdown", (e) => {
+        if (!state.words.length) return;
+        if (state.ttsSpeaking) stopTts();
+        isScrubbing = true;
+        el.progressWrap.setPointerCapture?.(e.pointerId);
+        scrubToClientX(e.clientX);
+      });
+      el.progressWrap.addEventListener("pointermove", (e) => {
+        if (!isScrubbing) return;
+        scrubToClientX(e.clientX);
+      });
+      el.progressWrap.addEventListener("pointerup", () => {
+        if (!isScrubbing) return;
+        isScrubbing = false;
+        persistStateNow();
+      });
+      el.progressWrap.addEventListener("pointercancel", () => { isScrubbing = false; });
+
+      // Dosya yönlendirici
+      el.fileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const name = file.name.toLowerCase();
+        const ext = name.includes(".") ? name.split(".").pop() : "";
+        const type = (file.type || "").toLowerCase();
+
+        if (ext === "pdf" || type === "application/pdf") handlePdfFile(file);
+        else if (ext === "epub" || type.includes("epub")) handleEpubFile(file);
+        else if (ext === "docx" || type.includes("wordprocessingml")) handleDocxFile(file);
+        else if (ext === "fb2") handleFb2File(file);
+        else handlePlainFormatFile(file, ext || "txt");
+        e.target.value = "";
+      });
+
+      el.loadPasteBtn.addEventListener("click", async () => {
+        const raw = el.pasteInput.value.trim();
+        const parsed = tokenizeWithParagraphs(raw);
+        if (!parsed.words.length) { el.importStatus.textContent = "Önce metin kutusuna içerik yapıştır."; return; }
+        const shortTitle = parsed.words.slice(0, 4).join(" ").slice(0, 32) || "Yapıştırılan Metin";
+        await addBookToLibrary(shortTitle, parsed, "METİN");
+        el.pasteInput.value = "";
+      });
+
+      el.jumpPercentForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!jumpToPercent(el.jumpPercent.value)) el.jumpPercent.focus();
+      });
+
+      document.querySelectorAll("[data-pct]").forEach((btn) => {
+        btn.addEventListener("click", () => jumpToPercent(btn.dataset.pct));
+      });
+
+      el.bookmarksList.addEventListener("click", (e) => {
+        const jumpEl = e.target.closest("[data-bm-idx]");
+        const delEl = e.target.closest("[data-del-bm]");
+        if (jumpEl) {
+          stopTts();
+          state.index = Number(jumpEl.dataset.bmIdx);
+          invalidateParaWindow();
+          renderCurrent();
+          persistStateNow();
+          closeModal("libraryModal");
+        } else if (delEl) {
+          state.bookmarks.splice(Number(delEl.dataset.delBm), 1);
+          persistStateNow();
+          renderBookmarks();
+        }
+      });
+
+      el.contextBox.addEventListener("click", (e) => {
+        const w = e.target.closest("[data-word-idx]");
+        if (!w) return;
+        stopTts();
+        state.index = Number(w.dataset.wordIdx);
+        invalidateParaWindow();
+        renderCurrent();
+        persistStateNow();
+        closeModal("contextModal");
+      });
+
+      document.getElementById("themeGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-theme]");
+        if (!btn) return;
+        applyTheme(btn.dataset.theme);
+        scheduleStateSave();
+      });
+
+      document.getElementById("fontGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-font]");
+        if (!btn) return;
+        applyFont(btn.dataset.font);
+        state.lastActiveTop = -1;
+        renderCurrent();
+        scheduleStateSave();
+      });
+
+      document.getElementById("chunkGroup").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-chunk]");
+        if (!btn) return;
+        state.chunkSize = Number(btn.dataset.chunk);
+        document.querySelectorAll("#chunkGroup .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderCurrent();
+        scheduleStateSave();
+      });
+
+      el.fontSizeSlider.addEventListener("input", () => {
+        state.fontSize = Number(el.fontSizeSlider.value);
+        el.fontSizeLabel.textContent = `${state.fontSize}px`;
+        renderCurrent();
+        scheduleStateSave();
+      });
+
+      el.paraFontSlider.addEventListener("input", () => {
+        state.paraFontSize = Number(el.paraFontSlider.value);
+        el.paraFontLabel.textContent = `${state.paraFontSize}px`;
+        state.lastActiveTop = -1;
+        renderCurrent();
+        scheduleStateSave();
+      });
+
+      el.lineGuideToggle.addEventListener("change", () => {
+        state.showLineGuide = el.lineGuideToggle.checked;
+        renderCurrent();
+        scheduleStateSave();
+      });
+      el.smartPauseToggle.addEventListener("change", () => { state.smartPause = el.smartPauseToggle.checked; scheduleStateSave(); });
+      el.longWordToggle.addEventListener("change", () => { state.longWordSlow = el.longWordToggle.checked; scheduleStateSave(); });
+      el.warmupToggle.addEventListener("change", () => { state.warmup = el.warmupToggle.checked; scheduleStateSave(); });
+      el.wakeLockToggle.addEventListener("change", () => {
+        state.keepAwake = el.wakeLockToggle.checked;
+        if (state.keepAwake && (state.playing || state.ttsSpeaking)) requestWakeLock();
+        else releaseWakeLock();
+        scheduleStateSave();
+      });
+
+      window.addEventListener("resize", () => {
+        if (state.words.length && state.mode !== "rsvp") {
+          state.lastActiveTop = -1;
+          renderCurrent();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+        if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+        else if (e.code === "ArrowLeft") step(-15);
+        else if (e.code === "ArrowRight") step(15);
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          if (state.playing) pause();
+          else if (state.words.length) persistStateNow();
+        }
+      });
+
+      window.addEventListener("pagehide", () => {
+        releaseWakeLock();
+        if (state.words.length) persistStateNow();
+      });
+
+      if (ttsSupported) {
+        window.speechSynthesis.onvoiceschanged = populateVoices;
+      }
+
+      // Başlatma
+      async function init() {
+        const [savedLib, savedSettings, legacyBook, legacyMeta, legacySingle] = await Promise.all([
+          getKey(LIBRARY_KEY),
+          getKey(SETTINGS_KEY),
+          getKey(LEGACY_BOOK_KEY),
+          getKey(LEGACY_META_KEY),
+          getKey(LEGACY_KEY)
+        ]);
+
+        state.library = Array.isArray(savedLib) ? savedLib : [];
+
+        const oldBookSrc = legacyBook || legacySingle;
+        const oldMetaSrc = legacyMeta || legacySingle;
+        if (!state.library.length && oldBookSrc && Array.isArray(oldBookSrc.words) && oldBookSrc.words.length) {
+          const id = "b_migrated_" + Date.now().toString(36);
+          const paraStarts = Array.isArray(oldBookSrc.paraStarts) && oldBookSrc.paraStarts.length
+            ? oldBookSrc.paraStarts
+            : buildParaStartsFromWords(oldBookSrc.words);
+          const entry = {
+            id,
+            title: oldBookSrc.title || "Mevcut Kitap",
+            wordCount: oldBookSrc.words.length,
+            paraCount: paraStarts.length,
+            index: Number(oldMetaSrc?.index) || 0,
+            bookmarks: Array.isArray(oldMetaSrc?.bookmarks) ? oldMetaSrc.bookmarks : [],
+            format: "PDF/TXT",
+            addedAt: Date.now(),
+            lastRead: Date.now()
+          };
+          await putKey(BOOK_PREFIX + id, { title: entry.title, words: oldBookSrc.words, paraStarts });
+          state.library.push(entry);
+          await putKey(LIBRARY_KEY, state.library);
+          state.activeBookId = id;
+        }
+
+        const cfg = savedSettings || oldMetaSrc;
+        if (cfg) {
+          Object.assign(state, {
+            activeBookId: savedSettings?.activeBookId || state.activeBookId,
+            wpm: Number(cfg.wpm) || 320,
+            chunkSize: Number(cfg.chunkSize) || 1,
+            fontSize: Number(cfg.fontSize) || 38,
+            paraFontSize: Number(cfg.paraFontSize) || 20,
+            theme: cfg.theme || "dark",
+            font: cfg.font || "sans",
+            mode: cfg.mode || "paragraph",
+            showLineGuide: cfg.showLineGuide !== false,
+            smartPause: cfg.smartPause !== false,
+            longWordSlow: cfg.longWordSlow !== false,
+            warmup: cfg.warmup !== false,
+            keepAwake: cfg.keepAwake !== false,
+            ttsProvider: cfg.ttsProvider || "browser",
+            ttsVoiceURI: cfg.ttsVoiceURI || "",
+            ttsPreset: cfg.ttsPreset || "natural",
+            ttsRate: Number(cfg.ttsRate) || 0.95,
+            ttsPitch: Number(cfg.ttsPitch) || 0.98,
+            ttsPauseMs: Number.isFinite(Number(cfg.ttsPauseMs)) ? Number(cfg.ttsPauseMs) : 350,
+            ttsNaturalPause: cfg.ttsNaturalPause !== false,
+            elevenKey: cfg.elevenKey || "",
+            elevenVoiceId: cfg.elevenVoiceId || "21m00Tcm4TlvDq8ikWAM",
+            openaiKey: cfg.openaiKey || "",
+            openaiVoice: cfg.openaiVoice || "nova"
+          });
+        }
+
+        applyTheme(state.theme);
+        applyFont(state.font);
+        applyTtsProviderUI();
+        el.wpmSlider.value = state.wpm;
+        el.wpmBadge.textContent = `${state.wpm} WPM`;
+        el.fontSizeSlider.value = state.fontSize;
+        el.fontSizeLabel.textContent = `${state.fontSize}px`;
+        el.paraFontSlider.value = state.paraFontSize;
+        el.paraFontLabel.textContent = `${state.paraFontSize}px`;
+        el.lineGuideToggle.checked = state.showLineGuide;
+        el.smartPauseToggle.checked = state.smartPause;
+        el.longWordToggle.checked = state.longWordSlow;
+        el.warmupToggle.checked = state.warmup;
+        el.wakeLockToggle.checked = state.keepAwake;
+        el.elevenKeyInput.value = state.elevenKey;
+        el.elevenVoiceSelect.value = state.elevenVoiceId;
+        el.openaiKeyInput.value = state.openaiKey;
+        el.openaiVoiceSelect.value = state.openaiVoice;
+        el.ttsRateSlider.value = state.ttsRate;
+        el.ttsRateLabel.textContent = `${state.ttsRate.toFixed(2)}×`;
+        el.ttsPitchSlider.value = state.ttsPitch;
+        el.ttsPitchLabel.textContent = state.ttsPitch.toFixed(2);
+        el.ttsPauseSlider.value = state.ttsPauseMs;
+        el.ttsPauseLabel.textContent = `${state.ttsPauseMs}ms`;
+        el.ttsNaturalPauseToggle.checked = state.ttsNaturalPause;
+
+        document.querySelectorAll("#chunkGroup .seg-btn").forEach((b) =>
+          b.classList.toggle("active", Number(b.dataset.chunk) === state.chunkSize)
+        );
+        document.querySelectorAll("#modeStrip .mode-chip").forEach((b) =>
+          b.classList.toggle("active", b.dataset.mode === state.mode)
+        );
+        document.querySelectorAll("#voicePresetGroup .preset-chip").forEach((c) =>
+          c.classList.toggle("active", c.dataset.preset === state.ttsPreset)
+        );
+
+        populateVoices();
+
+        if (state.library.length) {
+          const targetId = state.library.some((b) => b.id === state.activeBookId)
+            ? state.activeBookId
+            : state.library[0].id;
+          state.activeBookId = null;
+          await switchBook(targetId);
+        } else {
+          renderLibrary();
+          renderBookmarks();
+          renderCurrent();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
